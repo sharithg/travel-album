@@ -28,18 +28,9 @@
   const at = (s) => [s.lng, s.lat];
   const located = (s) => s.lat != null && s.lng != null;
 
-  // Metres between two stops; close enough at the distances that matter here.
-  const metres = (a, b) => {
-    const rad = Math.PI / 180;
-    const x = (b.lng - a.lng) * rad * Math.cos(((a.lat + b.lat) / 2) * rad);
-    return Math.hypot(x, (b.lat - a.lat) * rad) * 6371000;
-  };
-  // Stops within this distance count as one spot.
-  const sameSpot = 30;
-
   // The zoom at which the nearest other place fits within reach pixels.
   function zoomFor(s, reach) {
-    const away = stops.map((o) => metres(s, o)).filter((d) => d > 60);
+    const away = stops.map((o) => albumMap.metres(s, o)).filter((d) => d > 60);
     if (!away.length) return 13;
     const perPixel = Math.min(...away) / reach;
     const zoom = Math.log2((78271.5 * Math.cos((s.lat * Math.PI) / 180)) / perPixel);
@@ -146,14 +137,7 @@
   // zooms in; those at the very same spot fan out round it once close enough.
   function draw() {
     if (!full) return;
-    const groups = [];
     const ordered = [...stops].sort((a, b) => (b.index === current) - (a.index === current));
-    for (const s of ordered) {
-      const p = full.project(at(s));
-      const g = groups.find((x) => Math.hypot(x.p.x - p.x, x.p.y - p.y) < 32);
-      if (g) g.list.push(s);
-      else groups.push({ p, list: [s] });
-    }
     const keep = new Set();
     const one = (s, lngLat, offset) => {
       const key = `s${s.index}:${offset}`;
@@ -164,22 +148,13 @@
       el.classList.toggle('is-here', s.index === current);
       el.classList.toggle('is-picked', s.index === selected);
     };
-    for (const { list } of groups) {
-      const first = list[0];
-      const together = list.every((s) => metres(first, s) <= sameSpot);
-      if (list.length === 1) {
-        one(first, at(first), [0, 0]);
-      } else if (together && full.getZoom() >= 13.5) {
-        const radius = Math.max(26, list.length * 7);
-        const inOrder = [...list].sort((a, b) => a.index - b.index);
-        inOrder.forEach((s, i) => {
-          const angle = (2 * Math.PI * i) / list.length - Math.PI / 2 - (list.length === 2 ? Math.PI / 2 : 0);
-          one(s, at(first), [Math.round(radius * Math.cos(angle)), Math.round(radius * Math.sin(angle))]);
-        });
+    for (const { stop, group: list, lngLat, offset } of albumMap.spread(full, ordered)) {
+      if (stop) {
+        one(stop, lngLat, offset);
       } else {
         const key = 'g' + list.map((s) => s.index).sort((a, b) => a - b).join('-');
         keep.add(key);
-        const m = place(key, at(first), [0, 0], () => pin('is-group', `${list.length} moments here. Zoom in`, String(list.length), () => open(list)));
+        const m = place(key, lngLat, offset, () => pin('is-group', `${list.length} moments here. Zoom in`, String(list.length), () => open(list)));
         const el = m.getElement();
         el.dataset.members = list.map((s) => s.index).join(' ');
         el.classList.toggle('is-here', list.some((s) => s.index === current));
@@ -202,7 +177,7 @@
       if (focused) $(`.map-pin[data-index="${list[0].index}"]`)?.focus();
     });
     const duration = albumMap.duration();
-    if (list.every((s) => metres(list[0], s) <= sameSpot)) {
+    if (albumMap.together(list)) {
       full.easeTo({ center: at(list[0]), zoom: Math.max(16, full.getZoom()), duration });
     } else {
       full.fitBounds(bounds(list), { padding: padding(), maxZoom: 17, duration });

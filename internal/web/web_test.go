@@ -106,7 +106,7 @@ var png = append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 64)...)
 
 func gets(id string) []string {
 	u := "/trips/" + id
-	return []string{u, u + "/import", u + "/places", u + "/places?category=Food", u + "/moments/new", u + "/open", u + "/show", u + "/theme"}
+	return []string{u, u + "/import", u + "/places", u + "/places?category=Food", u + "/places?days=all", u + "/map", u + "/map?view=trip", u + "/moments/new", u + "/open", u + "/show", u + "/theme"}
 }
 
 func TestPages(t *testing.T) {
@@ -133,7 +133,7 @@ func TestPages(t *testing.T) {
 	if body := a.get("/trips/portugal/show?m=pena-palace", 200); !regexp.MustCompile(`id="slides">\[\{"index":0,`).MatchString(body) || !regexp.MustCompile(`<h1>Pena Palace in the fog</h1>`).MatchString(body) {
 		t.Fatal("slide data missing:", body)
 	}
-	if body := a.get("/trips/portugal/places?category=Food", 200); strings.Contains(body, "Pena Palace") || !strings.Contains(body, "Manteigaria") {
+	if body := a.get("/trips/portugal/places?category=Food&days=all", 200); strings.Contains(body, "Pena Palace") || !strings.Contains(body, "Manteigaria") {
 		t.Fatal("category filter")
 	}
 }

@@ -1,0 +1,53 @@
+{{define "content"}}
+<main>
+{{template "album-head" .Head}}
+{{template "day-bar" .}}
+<div class="album-wrap album-body mapview" style="--accent: {{.Accent}}" data-view="{{if .WholeTrip}}trip{{else}}day{{end}}" data-date="{{.Day}}" data-day="{{.DayIndex}}">
+{{if .Days}}{{template "day-head" .}}
+<div class="mapgrid">
+{{if .HasStops}}<div class="mapbox" data-keep hidden style="{{.Theme.Style}}">
+<div class="map-canvas" role="region" aria-label="Map of the moments"></div>
+<p class="map-state" role="status">Loading the map</p>
+<div class="map-tools">
+<button type="button" class="map-btn map-round" data-view-map="fit" aria-label="Fit the map to the stops"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg></button>
+<button type="button" class="map-btn map-round" data-view-map="in" aria-label="Zoom in">{{template "icon-plus"}}</button>
+<button type="button" class="map-btn map-round" data-view-map="out" aria-label="Zoom out"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M4 12H20"/></svg></button>
+</div>
+<div class="map-card" role="group" aria-label="Selected moment" hidden>
+<div class="map-card-words">
+<h3 class="map-card-title"></h3>
+<p class="map-card-when"></p>
+<a class="map-btn map-go">Open in slideshow</a>
+</div>
+<button type="button" class="map-card-close" data-view-map="dismiss" aria-label="Close card">{{template "icon-close"}}</button>
+</div>
+</div>
+<script type="application/json" id="stops">{{.StopsJSON}}</script>
+{{else}}<p class="map-none">No moment of this trip has a location yet. Set one and it shows on a map here.</p>{{end}}
+<div class="maplist">
+{{if .WholeTrip}}<ol class="dayrows">
+{{range .Rows}}<li><a href="{{.URL}}" data-swap><strong>{{.Title}}</strong><span>{{.Summary}}</span></a></li>
+{{end}}</ol>
+{{else if .Cards}}<ol class="stops">
+{{range .Cards}}<li><article class="stop{{if .Active}} active{{end}}" id="s-{{.ID}}" data-id="{{.ID}}"{{if .Located}} data-lat="{{.Lat}}" data-lng="{{.Lng}}"{{end}}>
+{{if .HasCover}}<img class="cover" src="{{.Cover.Small}}" alt="" loading="lazy" decoding="async"{{with .Cover.Position}} style="object-position: {{.}}"{{end}}>{{else}}<span class="cover blank">{{template "icon-pin"}}</span>{{end}}
+<div class="info">
+<p class="meta">{{with .Time}}<span>{{.}}</span> <span aria-hidden="true">·</span> {{end}}<span>{{.CountLabel}}</span></p>
+<h3><a class="pick" href="{{.URL}}"{{if .Active}} aria-current="true"{{end}}>{{.Title}}</a></h3>
+{{with .Place}}<p class="place">{{.}}</p>{{end}}
+<p class="actions"><a class="go" href="{{.ShowURL}}">Open in slideshow<span class="sr-only">: {{.Title}}</span></a>
+{{if not .Located}}<span class="nowhere">No location</span> <a class="locate" href="{{.EditURL}}">Set location<span class="sr-only"> of {{.Title}}</span></a>{{end}}</p>
+</div>
+</article></li>
+{{end}}</ol>
+{{else}}<div class="album-empty"><h2>No moments on this day</h2>
+<p>Add a moment, or choose another day.</p>
+<a class="btn btn-outline" href="{{.AddMomentURL}}">Add a moment</a></div>{{end}}
+</div>
+</div>
+{{else}}<div class="album-empty"><h2>Nothing to put on a map yet</h2>
+<p>Moments show here once the trip has a timeline.</p>
+<a class="btn btn-outline" href="{{.Trip.TimelineURL}}">Go to the timeline</a></div>{{end}}
+</div>
+</main>
+{{end}}

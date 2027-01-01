@@ -27,7 +27,7 @@ var assets embed.FS
 // static/css/<name>.css and optionally static/js/<name>.js.
 var pages = []string{"trips", "newtrip", "import", "timeline", "places", "moment", "opener", "show", "theme",
 	"photos", "add", "drive", "driveaccount", "drivefolders",
-	"duplicates", "remove", "gallery"}
+	"duplicates", "remove", "gallery", "mapview"}
 
 // funcs are available to every template.
 var funcs = template.FuncMap{
@@ -84,10 +84,11 @@ func New(store *album.Store, blobs blob.Store, sync ...*drive.Service) (http.Han
 	mux.HandleFunc("POST /trips/new", s.createTrip)
 	mux.HandleFunc("GET /trips/{trip}", s.timeline)
 	mux.HandleFunc("GET /trips/{trip}/gallery", s.gallery)
+	mux.HandleFunc("GET /trips/{trip}/map", s.mapPage)
 	mux.HandleFunc("GET /trips/{trip}/import", s.withTrip(s.importPage))
 	mux.HandleFunc("POST /trips/{trip}/import/assign", s.withTrip(s.assign))
 	mux.HandleFunc("POST /trips/{trip}/build", s.withTrip(s.build))
-	mux.HandleFunc("GET /trips/{trip}/places", s.withTrip(s.places))
+	mux.HandleFunc("GET /trips/{trip}/places", s.places)
 	mux.HandleFunc("GET /trips/{trip}/moments/new", s.withTrip(s.newMoment))
 	mux.HandleFunc("POST /trips/{trip}/moments", s.withTrip(s.createMoment))
 	mux.HandleFunc("GET /trips/{trip}/moments/{moment}/edit", s.withTrip(s.editMoment))

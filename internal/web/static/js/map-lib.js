@@ -93,6 +93,39 @@ window.albumMap = (() => {
     return s;
   }
 
+  // Metres between two stops; close enough at the distances that matter here.
+  const metres = (a, b) => {
+    const rad = Math.PI / 180;
+    const x = (b.lng - a.lng) * rad * Math.cos(((a.lat + b.lat) / 2) * rad);
+    return Math.hypot(x, (b.lat - a.lat) * rad) * 6371000;
+  };
+  // Whether stops are so close that they count as one spot.
+  const together = (list) => list.every((s) => metres(list[0], s) <= 30);
+
+  // Where the pins of stops {lng, lat, index} go at the map's zoom. A stop alone
+  // gets {stop, lngLat, offset}. Stops that would overlap get one {group, ...},
+  // at the place of the first; those at the very same spot fan out round it once
+  // close enough.
+  function spread(map, stops) {
+    const groups = [];
+    for (const s of stops) {
+      const p = map.project([s.lng, s.lat]);
+      const g = groups.find((x) => Math.hypot(x.p.x - p.x, x.p.y - p.y) < 32);
+      if (g) g.list.push(s);
+      else groups.push({ p, list: [s] });
+    }
+    return groups.flatMap(({ list }) => {
+      const lngLat = [list[0].lng, list[0].lat];
+      if (list.length === 1) return [{ stop: list[0], lngLat, offset: [0, 0] }];
+      if (!together(list) || map.getZoom() < 13.5) return [{ group: list, lngLat, offset: [0, 0] }];
+      const radius = Math.max(26, list.length * 7);
+      return [...list].sort((a, b) => a.index - b.index).map((stop, i) => {
+        const angle = (2 * Math.PI * i) / list.length - Math.PI / 2 - (list.length === 2 ? Math.PI / 2 : 0);
+        return { stop, lngLat, offset: [Math.round(radius * Math.cos(angle)), Math.round(radius * Math.sin(angle))] };
+      });
+    });
+  }
+
   // Makes a map, and resolves once it has drawn real tiles. It rejects, and
   // leaves nothing behind, if WebGL, the network or the tiles are missing.
   async function create(options, colours) {
@@ -133,5 +166,5 @@ window.albumMap = (() => {
     });
   }
 
-  return { load, create, theme, duration: () => (calm.matches ? 0 : 600) };
+  return { load, create, theme, metres, together, spread, duration: () => (calm.matches ? 0 : 600) };
 })();

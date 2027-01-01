@@ -16,7 +16,7 @@
 <script src="/static/js/album.js" defer></script>{{end}}
 {{if .Map}}<link rel="stylesheet" href="/static/css/map.css">
 <script src="/static/js/map-lib.js" defer></script>
-{{if ne .Name "moment"}}<script src="/static/js/map.js" defer></script>{{else}}<script src="/static/js/map-picker.js" defer></script>{{end}}{{end}}
+{{if eq .Name "show"}}<script src="/static/js/map.js" defer></script>{{else if eq .Name "moment"}}<script src="/static/js/map-picker.js" defer></script>{{end}}{{end}}
 </head>
 <body class="page-{{.Name}}">
 {{template "content" .}}

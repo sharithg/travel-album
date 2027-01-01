@@ -143,9 +143,12 @@ type Pin struct {
 	Anchor         string // SVG text-anchor
 }
 
-// PlacesView is GET /trips/{trip}/places[?category=Food|Sights].
+// PlacesView is GET /trips/{trip}/places[?category=Food|Sights][&days=all].
 type PlacesView struct {
 	Page
+	DayBar
+	Scope    string // the day shown, or "" for all days
+	AllURL   string // every day, keeping the category
 	Trip     TripLinks
 	Head     AlbumHead
 	Tabs     []Tab
@@ -153,7 +156,7 @@ type PlacesView struct {
 	HasMap   bool
 	MapRoute string // SVG path data
 	MapAria  string
-	Pins     []Pin // all saved places, unfiltered
+	Pins     []Pin // saved places of the days shown, whatever the category
 }
 
 // Tab is a category filter link.

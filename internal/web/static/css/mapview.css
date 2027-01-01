@@ -1,0 +1,69 @@
+/* The Map tab. The header and day selector are in album.css; pins, round
+   buttons and the moment card start from map.css. It loads before both. */
+.mapview { --daybar: 106px; --map-height: max(230px, 38vh); }
+.mapgrid { display: block; }
+/* On phones the map stays in view while the list passes under it. */
+.mapview .mapbox { position: sticky; top: var(--daybar); z-index: 5; height: var(--map-height); margin-bottom: 14px; border-radius: 16px; overflow: hidden; background: var(--t-sea); color: var(--t-text); box-shadow: 0 0 0 6px var(--paper); }
+.mapview [hidden] { display: none; }
+.mapbox .map-canvas { position: absolute; inset: 0; }
+.mapbox :focus-visible { outline: 3px solid var(--t-text); outline-offset: 2px; }
+.mapbox .maplibregl-canvas:focus-visible { outline-offset: -3px; }
+.mapbox .map-state { position: absolute; left: 10px; top: 10px; max-width: calc(100% - 74px); padding: 8px 14px; border-radius: 18px; background: var(--t-bg); color: var(--t-text); font-size: 14px; font-weight: 600; line-height: 1.3; box-shadow: 0 0 0 1px var(--t-off); }
+.mapbox .map-state:empty { display: none; }
+.mapview .mapbox.is-failed { position: static; height: auto; padding: 10px 0; overflow: visible; background: transparent; box-shadow: none; }
+.mapbox.is-failed > :not(.map-state) { display: none; }
+.mapbox.is-failed .map-state { position: static; max-width: none; background: var(--white); color: var(--navy); box-shadow: 0 0 0 1px var(--line); }
+.mapbox .map-tools { top: 10px; left: auto; right: 10px; flex-direction: column; gap: 6px; }
+.mapbox .map-tools .map-round { width: 44px; height: 44px; }
+.mapbox .map-card { position: absolute; left: 10px; bottom: 34px; width: min(360px, calc(100% - 20px)); max-height: calc(100% - 44px); }
+.mapbox .map-card-title { -webkit-line-clamp: 2; line-clamp: 2; font-size: 17px; }
+.mapbox .map-card-words { flex: 1; }
+.mapbox .map-go { margin-top: 4px; text-decoration: none; }
+.mapbox .map-go:hover { color: var(--t-ink); }
+.mapbox .maplibregl-ctrl-attrib { background: rgb(255 255 255 / .85); color: #222; font: 11px/1.4 var(--font-body); }
+.map-none { margin-bottom: 14px; padding: 12px 14px; border: 1px dashed var(--dash); border-radius: 12px; line-height: 1.4; color: var(--muted); }
+
+.stops, .dayrows { display: flex; flex-direction: column; gap: 10px; }
+.stop { position: relative; display: flex; gap: 12px; padding: 8px; border: 2px solid var(--line); border-radius: 16px; background: var(--white); }
+.mapgrid:has(.mapbox:not([hidden], .is-failed)) .stop { scroll-margin-top: calc(var(--map-height) + 8px); }
+.stop:hover { border-color: var(--dash); }
+.stop.active { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+.stop:has(.pick:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }
+.stop .cover { width: 88px; height: 88px; flex-shrink: 0; object-fit: cover; border-radius: 10px; background: var(--tile); }
+.stop .blank { display: grid; place-items: center; color: var(--dash); font-size: 24px; }
+.stop .info { flex: 1; min-width: 0; }
+.stop .meta { font-size: 13px; font-weight: 600; color: var(--muted); }
+.stop h3 { margin-top: 2px; font-size: 17px; line-height: 1.22; }
+/* The whole card selects the moment. */
+.pick { color: inherit; text-decoration: none; }
+.pick:hover { color: inherit; }
+.pick::after { content: ""; position: absolute; inset: 0; border-radius: 14px; }
+.pick:focus-visible { outline: none; }
+.stop .place { margin-top: 3px; font-size: 14px; color: var(--text-soft); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; font-size: 14px; }
+.actions a { position: relative; z-index: 1; display: inline-flex; align-items: center; min-height: 40px; font-weight: 700; }
+.nowhere { color: var(--muted); }
+.dayrows a { display: flex; flex-direction: column; gap: 2px; min-height: 56px; padding: 10px 14px; border: 2px solid var(--line); border-radius: 14px; background: var(--white); color: var(--navy); line-height: 1.3; text-decoration: none; }
+.dayrows a:hover { border-color: var(--dash); }
+.dayrows span { font-size: 14px; color: var(--muted); }
+.maplist .album-empty { margin: 0; }
+
+/* A short screen has no room to hold the map still. */
+@media (max-width: 899px) and (max-height: 560px) {
+  .mapview .mapbox { position: relative; top: 0; }
+  .mapview .mapgrid .stop { scroll-margin-top: 0; }
+}
+@media (min-width: 900px) {
+  .mapgrid:has(.mapbox:not([hidden], .is-failed)) { display: grid; grid-template-columns: minmax(320px, 2fr) minmax(0, 3fr); gap: 20px; align-items: start; }
+  .mapgrid:has(.mapbox:not([hidden], .is-failed)) .maplist { grid-column: 1; grid-row: 1; }
+  .mapview .mapgrid .stop { scroll-margin-top: 0; }
+  .mapview .mapbox { grid-column: 2; grid-row: 1; top: calc(var(--daybar) + 14px); height: max(360px, calc(100vh - var(--daybar) - 30px)); margin: 0; box-shadow: none; }
+  .mapview .mapbox.is-failed { height: auto; }
+}
+@media (min-width: 1600px) {
+  .mapview { --daybar: 140px; }
+  .stop .cover { width: 132px; height: 132px; }
+  .stop h3 { font-size: 23px; }
+  .stop .meta, .stop .place, .actions, .dayrows span { font-size: 17px; }
+  .dayrows strong { font-size: 20px; }
+}

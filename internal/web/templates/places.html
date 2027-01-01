@@ -1,6 +1,7 @@
 {{define "content"}}
 <main>
 {{template "album-head" .Head}}
+{{template "day-bar" .}}
 <div class="album-wrap body">
 {{if .HasMap}}
 <svg class="map" viewBox="0 0 390 220" role="img" aria-label="{{.MapAria}}">
@@ -13,7 +14,8 @@
 </svg>
 {{end}}
 <div class="list">
-<nav class="tabs" aria-label="Category">{{range .Tabs}}<a href="{{.URL}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+<h2 class="scope" id="day-heading" tabindex="-1">{{with .Scope}}{{.}}{{else}}All days{{end}}</h2>
+<nav class="tabs" aria-label="Category">{{range .Tabs}}<a href="{{.URL}}" data-swap{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
 {{range .Places}}
 <article>
 {{if .HasImage}}<img src="{{.Image.Small}}" alt="" loading="lazy">{{else}}<span class="blank">{{template "icon-pin"}}</span>{{end}}
@@ -25,9 +27,9 @@
 </article>
 {{else}}
 <div class="empty">
-<h2>Nothing saved here yet</h2>
+<h2>{{if .Scope}}Nothing saved on this day{{else}}Nothing saved here yet{{end}}</h2>
 <p>A place appears once you say whether you would recommend a moment.</p>
-<a class="btn btn-outline" href="{{.Trip.TimelineURL}}">Go to the timeline</a>
+{{if .Scope}}<a class="btn btn-outline" href="{{.AllURL}}" data-swap>See all days</a>{{else}}<a class="btn btn-outline" href="{{.Trip.TimelineURL}}">Go to the timeline</a>{{end}}
 </div>
 {{end}}
 </div>
