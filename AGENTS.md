@@ -29,6 +29,7 @@ A travel photo album: import photos, sort them into days, build a timeline, and 
 - `internal/album/`: domain types, Postgres store, embedded SQL migrations, seed data, photo date reading
 - `internal/intake/`: the one function every new photo goes through (form uploads and Drive sync), and the duplicate backfill. Nothing else inserts photos. All decoding goes through `decode` in `decode.go`, where new formats are registered.
 - `internal/match/`: duplicate detection, pure functions. After changing a threshold, re-run its calibration (see README). Never remove or skip an existing photo without the user's action.
+- `internal/geo/`: offline place names from an embedded GeoNames list (CC BY 4.0, keep the credit). Never send photo positions to a geocoding service.
 - `internal/drive/`: Google OAuth, Drive API and the sync engine, over `net/http` only; `drivetest/` is a fake Google
 - `internal/web/`: routes, handlers and view models, with embedded `templates/` and `static/`
 - `compose.yaml`, `Dockerfile`: the app and MinIO containers

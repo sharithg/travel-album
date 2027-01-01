@@ -82,7 +82,7 @@ func TestMigrateAndSeedTwice(t *testing.T) {
 	wg.Wait()
 	before := count(t, url, "photos")
 	open(t, url)
-	for table, want := range map[string]int{"schema_migrations": 6, "seeds": 1, "trips": 3, "moments": 9, "photos": before} {
+	for table, want := range map[string]int{"schema_migrations": 7, "seeds": 1, "trips": 3, "moments": 9, "photos": before} {
 		if got := count(t, url, table); got != want {
 			t.Errorf("%s: %d rows, want %d", table, got, want)
 		}
@@ -186,5 +186,38 @@ func TestConcurrentCreate(t *testing.T) {
 	trips, err := s.Trips(ctx)
 	if err != nil || len(trips) != 11 {
 		t.Fatal(len(trips), err)
+	}
+}
+
+func TestUpgradeTitles(t *testing.T) {
+	url := testdb.URL(t)
+	s := open(t, url)
+	lat, lng := 31.6258, -7.9891
+	moment := func(id, title string) album.Moment {
+		return album.Moment{ID: id, Day: "2026-05-12", Time: "09:00", Title: title,
+			Place: album.Place{Category: album.CategorySights, Lat: &lat, Lng: &lng}, PlaceFromPhoto: true}
+	}
+	tr, err := s.Create(ctx, album.Trip{Name: "Old", Days: []album.Day{{Date: "2026-05-12"}},
+		Moments: []album.Moment{moment("a", "Tuesday morning"), moment("b", "Breakfast")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := s.UpgradeTitles(ctx); err != nil {
+			t.Fatal(err)
+		}
+		got := get(t, s, tr.ID)
+		a, b := got.Moment("a"), got.Moment("b")
+		if a.Title != "Morning in Marrakesh" || a.TitleSource != album.TitleAuto || b.Title != "Breakfast" || b.TitleSource != album.TitleUser {
+			t.Fatalf("%+v %+v", a, b)
+		}
+	}
+	// The seeded trips' titles were all written by people.
+	for _, seeded := range album.Seed() {
+		for _, m := range get(t, s, seeded.ID).Moments {
+			if m.TitleSource != album.TitleUser || m.Title != seeded.Moment(m.ID).Title {
+				t.Errorf("seed %s: %q %q", seeded.ID, m.Title, m.TitleSource)
+			}
+		}
 	}
 }

@@ -210,6 +210,7 @@ type MomentView struct {
 	CloseURL    string
 	Error       string
 	Form        MomentForm
+	Suggested   string // a title naming the place, if not the one in the form
 	Photos      []EditPhoto
 	ExtraPhotos int // counted photos with no image (seed data)
 	PhotoCount  int

@@ -86,24 +86,7 @@ func autoTitle(day time.Weekday, at time.Time) (title, short string) {
 
 // autoTitled reports whether a moment still has the title it was made with.
 func autoTitled(m Moment) bool {
-	// Titles of moments made by earlier versions.
-	if strings.HasPrefix(m.Title, "Photos at ") || strings.HasPrefix(m.Title, "Photos from ") {
-		return true
-	}
-	d, err := time.Parse(DateLayout, m.Day)
-	if err != nil {
-		return false
-	}
-	title := strings.TrimPrefix(m.Title, "More of ")
-	if title == "From "+d.Weekday().String() {
-		return true
-	}
-	for _, h := range []int{2, 8, 12, 15, 19} {
-		if t, _ := autoTitle(d.Weekday(), time.Date(0, 1, 1, h, 0, 0, 0, time.UTC)); t == title {
-			return true
-		}
-	}
-	return false
+	return m.TitleSource == TitleAuto || m.TitleSource == TitleUnknown && generated(m)
 }
 
 // clock is the time a photo was taken, if that belongs to the day it is on; a
@@ -329,9 +312,13 @@ func (t *Trip) Build() (placed int) {
 			m.CoverID = photos[0].ID
 		}
 	}
-	add := func(m Moment) string {
-		m.ID, m.Place.Category = NewID(), CategorySights
-		if titles[m.Day+"/"+m.Title] {
+	// add makes a moment for some photos, naming it after where they were taken
+	// if that is known.
+	add := func(m Moment, photos []Photo) string {
+		m.ID, m.Place.Category, m.TitleSource = NewID(), CategorySights, TitleAuto
+		if title, ok := t.placeTitle(m, photos); ok {
+			m.Title = title
+		} else if titles[m.Day+"/"+m.Title] {
 			m.Title = "More of " + m.Title
 		}
 		titles[m.Day+"/"+m.Title] = true
@@ -371,14 +358,19 @@ func (t *Trip) Build() (placed int) {
 		for _, g := range group(rest) {
 			at := *g[0].TakenAt
 			title, short := autoTitle(date.Weekday(), at)
-			join(add(Moment{Day: day, Time: at.Format(TimeLayout), Title: title, ShortTitle: short}), g...)
+			id := add(Moment{Day: day, Time: at.Format(TimeLayout), Title: title, ShortTitle: short}, g)
+			join(id, g...)
+			fillCity(&t.Moments[moments[id]])
 		}
 		if len(untimed) > 0 {
 			id := loose[day]
 			if id == "" {
-				id = add(Moment{Day: day, Title: "From " + date.Weekday().String(), ShortTitle: date.Weekday().String()})
+				id = add(Moment{Day: day, Title: "From " + date.Weekday().String(), ShortTitle: date.Weekday().String()}, untimed)
 			}
 			join(id, untimed...)
+			if made[id] {
+				fillCity(&t.Moments[moments[id]])
+			}
 		}
 	}
 	return placed

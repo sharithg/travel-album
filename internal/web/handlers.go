@@ -383,6 +383,9 @@ func (s *server) momentView(t album.Trip, m *album.Moment, f MomentForm, msg str
 	}
 	v.Action = tripURL(t.ID) + "/moments/" + url.PathEscape(m.ID)
 	v.CloseURL = at(v.Trip.TimelineURL, album.Where{Day: m.Day, Moment: m.ID})
+	if title, ok := t.SuggestedTitle(*m); ok && title != f.Title {
+		v.Suggested = title
+	}
 	cover, _ := t.MomentCover(*m)
 	for i, p := range t.MomentPhotos(m.ID) {
 		alt := p.Alt
@@ -527,6 +530,11 @@ func (s *server) writeMoment(w http.ResponseWriter, r *http.Request, t album.Tri
 		return f
 	}
 	f := overlay(old)
+	// "Use suggested title" fills the title in and saves nothing.
+	if old != nil && r.PostForm.Has("suggest") {
+		s.suggestTitle(w, t, old, f, r.PostForm.Get("cover"))
+		return
+	}
 	invalid := func(msg string) {
 		v := s.momentView(t, old, f, msg)
 		if old != nil {
@@ -605,6 +613,24 @@ func (s *server) writeMoment(w http.ResponseWriter, r *http.Request, t album.Tri
 	redirect(w, r, at(tripURL(t.ID), album.Where{Day: f.Day, Moment: id}))
 }
 
+// suggestTitle shows the editor again, keeping what was typed, with the title
+// the app would give the moment as it now stands in the form.
+func (s *server) suggestTitle(w http.ResponseWriter, t album.Trip, old *album.Moment, f MomentForm, cover string) {
+	m := *old
+	apply(&m, f)
+	if title, ok := t.SuggestedTitle(m); ok {
+		f.Title = title
+	}
+	v := s.momentView(t, old, f, "")
+	pageMomentPhotos(&v, editURL(t.ID, old.ID), "")
+	for i := range v.Photos {
+		if cover != "" {
+			v.Photos[i].Cover = v.Photos[i].ID == cover
+		}
+	}
+	s.render(w, http.StatusOK, "moment", v)
+}
+
 // apply copies validated form values onto a moment. Changing the place drops
 // what described the old one: map pin, coordinates and alternative names.
 // Coordinates set in the same save, typed or picked on the map, are kept.
@@ -620,8 +646,11 @@ func apply(m *album.Moment, f MomentForm) {
 	} else if f.Lat != before.Lat || f.Lng != before.Lng {
 		m.Map, m.PlaceFromPhoto = nil, false
 	}
-	if f.Title != m.Title && f.Short == m.ShortTitle {
-		f.Short = "" // the old short title described the old title
+	if f.Title != m.Title {
+		m.TitleSource = album.TitleUser
+		if f.Short == m.ShortTitle {
+			f.Short = "" // the old short title described the old title
+		}
 	}
 	m.Title, m.ShortTitle, m.Day, m.Time, m.Caption = f.Title, f.Short, f.Day, f.Time, f.Caption
 	m.Place.Name, m.Place.City, m.Place.Category = f.Place, f.City, album.Category(f.Category)

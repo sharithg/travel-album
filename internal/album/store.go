@@ -270,7 +270,7 @@ func loadTrip(ctx context.Context, tx pgx.Tx, id string) (Trip, error) {
 	var aria, refName, cluster *string
 	rows, err = tx.Query(ctx, `SELECT id, day::text, time, title, short_title, caption, place_name, city, list_name, phone_label,
 			category, lat, lng, place_from_photo, verdict, tip, coalesce(cover_id, ''), alt, object_position, extra_photos,
-			map_x, map_y, map_mini_x, map_mini_y, map_mini_aria, map_ref_name, map_ref_x, map_ref_y, map_cluster
+			map_x, map_y, map_mini_x, map_mini_y, map_mini_aria, map_ref_name, map_ref_x, map_ref_y, map_cluster, title_source
 		FROM moments WHERE trip_id = $1 ORDER BY position`, id)
 	if err != nil {
 		return Trip{}, err
@@ -278,7 +278,7 @@ func loadTrip(ctx context.Context, tx pgx.Tx, id string) (Trip, error) {
 	_, err = pgx.ForEachRow(rows, []any{&m.ID, &m.Day, &m.Time, &m.Title, &m.ShortTitle, &m.Caption, &m.Place.Name, &m.Place.City,
 		&m.Place.ListName, &m.Place.PhoneLabel, &m.Place.Category, &m.Place.Lat, &m.Place.Lng, &m.PlaceFromPhoto, &m.Verdict,
 		&m.Tip, &m.CoverID, &m.Alt, &m.ObjectPosition, &m.ExtraPhotos,
-		&x, &y, &miniX, &miniY, &aria, &refName, &refX, &refY, &cluster}, func() error {
+		&x, &y, &miniX, &miniY, &aria, &refName, &refX, &refY, &cluster, &m.TitleSource}, func() error {
 		c := m
 		c.Place.Lat, c.Place.Lng = copyOf(m.Place.Lat), copyOf(m.Place.Lng)
 		if x != nil {
@@ -362,20 +362,21 @@ func saveTrip(ctx context.Context, tx pgx.Tx, t Trip) error {
 		args := append([]any{t.ID, m.ID, i, m.Day, m.Time, m.Title, m.ShortTitle, m.Caption, m.Place.Name, m.Place.City,
 			m.Place.ListName, m.Place.PhoneLabel, string(m.Place.Category), m.Place.Lat, m.Place.Lng, m.PlaceFromPhoto,
 			string(m.Verdict), m.Tip, m.CoverID, m.Alt, m.ObjectPosition, m.ExtraPhotos}, pin...)
+		args = append(args, m.TitleSource)
 		b.Queue(`INSERT INTO moments (trip_id, id, position, day, time, title, short_title, caption, place_name, city,
 				list_name, phone_label, category, lat, lng, place_from_photo, verdict, tip, cover_id, alt, object_position,
-				extra_photos, map_x, map_y, map_mini_x, map_mini_y, map_mini_aria, map_ref_name, map_ref_x, map_ref_y, map_cluster)
+				extra_photos, map_x, map_y, map_mini_x, map_mini_y, map_mini_aria, map_ref_name, map_ref_x, map_ref_y, map_cluster, title_source)
 			VALUES ($1, $2, $3, $4::text::date, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
-				NULLIF($19::text, ''), $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31)
+				NULLIF($19::text, ''), $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32)
 			ON CONFLICT (trip_id, id) DO UPDATE SET (position, day, time, title, short_title, caption, place_name, city,
 				list_name, phone_label, category, lat, lng, place_from_photo, verdict, tip, cover_id, alt, object_position,
-				extra_photos, map_x, map_y, map_mini_x, map_mini_y, map_mini_aria, map_ref_name, map_ref_x, map_ref_y, map_cluster)
+				extra_photos, map_x, map_y, map_mini_x, map_mini_y, map_mini_aria, map_ref_name, map_ref_x, map_ref_y, map_cluster, title_source)
 			= (EXCLUDED.position, EXCLUDED.day, EXCLUDED.time, EXCLUDED.title, EXCLUDED.short_title, EXCLUDED.caption,
 				EXCLUDED.place_name, EXCLUDED.city, EXCLUDED.list_name, EXCLUDED.phone_label, EXCLUDED.category, EXCLUDED.lat,
 				EXCLUDED.lng, EXCLUDED.place_from_photo, EXCLUDED.verdict, EXCLUDED.tip, EXCLUDED.cover_id, EXCLUDED.alt,
 				EXCLUDED.object_position, EXCLUDED.extra_photos, EXCLUDED.map_x, EXCLUDED.map_y, EXCLUDED.map_mini_x,
 				EXCLUDED.map_mini_y, EXCLUDED.map_mini_aria, EXCLUDED.map_ref_name, EXCLUDED.map_ref_x, EXCLUDED.map_ref_y,
-				EXCLUDED.map_cluster)`, args...)
+				EXCLUDED.map_cluster, EXCLUDED.title_source)`, args...)
 	}
 
 	photoIDs := []string{}

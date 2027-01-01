@@ -100,6 +100,12 @@ func main() {
 		defer close(indexed)
 		intake.Backfill(ctx, store, blobs, 100*time.Millisecond)
 	}()
+	// Titles made before they named places are renamed once, while serving.
+	go func() {
+		if err := store.UpgradeTitles(ctx); err != nil && ctx.Err() == nil {
+			log.Print("renaming moments; it is tried again at the next start: ", err)
+		}
+	}()
 	log.Printf("listening on http://%s", *addr)
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)

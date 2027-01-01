@@ -108,6 +108,7 @@ type Moment struct {
 	Day            string
 	Time           string
 	Title          string
+	TitleSource    string // TitleAuto, TitleUser or TitleUnknown
 	ShortTitle     string
 	Caption        string
 	Place          Place
