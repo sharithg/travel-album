@@ -15,7 +15,7 @@
 .mapbox.is-failed .map-state { position: static; max-width: none; background: var(--white); color: var(--navy); box-shadow: 0 0 0 1px var(--line); }
 .mapbox .map-tools { top: 10px; left: auto; right: 10px; flex-direction: column; gap: 6px; }
 .mapbox .map-tools .map-round { width: 44px; height: 44px; }
-.mapbox .map-card { position: absolute; left: 10px; bottom: 34px; width: min(360px, calc(100% - 20px)); max-height: calc(100% - 44px); }
+.mapbox .map-card { position: absolute; z-index: 3; padding: 10px 12px; left: 10px; bottom: 34px; width: min(360px, calc(100% - 20px)); max-height: calc(100% - 44px); }
 .mapbox .map-card-title { -webkit-line-clamp: 2; line-clamp: 2; font-size: 17px; }
 .mapbox .map-card-words { flex: 1; }
 .mapbox .map-go { margin-top: 4px; text-decoration: none; }
@@ -57,11 +57,12 @@
   .mapgrid:has(.mapbox:not([hidden], .is-failed)) { display: grid; grid-template-columns: minmax(320px, 2fr) minmax(0, 3fr); gap: 20px; align-items: start; }
   .mapgrid:has(.mapbox:not([hidden], .is-failed)) .maplist { grid-column: 1; grid-row: 1; }
   .mapview .mapgrid .stop { scroll-margin-top: 0; }
-  .mapview .mapbox { grid-column: 2; grid-row: 1; top: calc(var(--daybar) + 14px); height: max(360px, calc(100vh - var(--daybar) - 30px)); margin: 0; box-shadow: none; }
+  .mapview .mapbox { grid-column: 2; grid-row: 1; top: calc(var(--daybar) + 14px); height: max(360px, calc(100vh - 420px)); margin: 0; box-shadow: none; }
   .mapview .mapbox.is-failed { height: auto; }
 }
 @media (min-width: 1600px) {
   .mapview { --daybar: 140px; }
+  .mapview .mapbox:not(.is-failed) { height: max(360px, calc(100vh - 500px)); }
   .stop .cover { width: 132px; height: 132px; }
   .stop h3 { font-size: 23px; }
   .stop .meta, .stop .place, .actions, .dayrows span { font-size: 17px; }

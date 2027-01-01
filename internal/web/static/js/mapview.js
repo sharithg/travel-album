@@ -178,6 +178,16 @@
     $('.map-go').href = shown.querySelector('.go').getAttribute('href');
   }
 
+  // Lifts the map if the card covers the chosen pin.
+  function uncover() {
+    const panel = $('.map-card');
+    const stop = data.mine.find((s) => s.id === selected);
+    if (!stop || panel.hidden) return;
+    const p = map.project(at(stop));
+    const below = p.y - (panel.offsetTop - 30);
+    if (below > 0 && p.x < panel.offsetLeft + panel.offsetWidth + 30) map.panBy([0, below], { duration: albumMap.duration() });
+  }
+
   // Keeps the position in the address, and in the links that carry it. A choice
   // replaces the entry, so Back leaves the day rather than undoing each one.
   function remember() {
@@ -212,6 +222,7 @@
     draw();
     callout();
     if (fromMap) {
+      uncover();
       card(id)?.scrollIntoView({ block: 'nearest' });
       $('.map-go').focus({ preventScroll: true });
     } else {

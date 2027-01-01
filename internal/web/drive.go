@@ -25,7 +25,7 @@ func (s *server) driveRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /drive/folders", s.driveFolders)
 	mux.HandleFunc("GET /trips/{trip}/drive", s.driveTrip)
 	mux.HandleFunc("GET /trips/{trip}/drive/status", s.driveStatus)
-	mux.HandleFunc("POST /trips/{trip}/drive/link", s.withTrip(s.driveLink))
+	mux.HandleFunc("POST /trips/{trip}/drive/link", s.driveLink)
 	mux.HandleFunc("POST /trips/{trip}/drive/sync", s.driveSync)
 	mux.HandleFunc("POST /trips/{trip}/drive/unlink", s.driveUnlink)
 	if s.drive.Available() {
@@ -336,6 +336,12 @@ type DriveTripView struct {
 
 const shownFailures = 8
 
+// tripName is the trip's ID, name and accent, without its moments and photos.
+func (s *server) tripName(r *http.Request, id string) (album.Trip, error) {
+	d, err := s.store.AlbumIndex(r.Context(), id, album.Where{})
+	return album.Trip{ID: id, Name: d.Name, Accent: d.Accent}, err
+}
+
 // driveTrip reads the header only, not the trip's moments and photos.
 func (s *server) driveTrip(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("trip")
@@ -404,7 +410,7 @@ func (s *server) driveStatus(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) driveSync(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("trip")
-	if _, err := s.store.AlbumIndex(r.Context(), id, album.Where{}); err != nil {
+	if _, err := s.tripName(r, id); err != nil {
 		s.fail(w, err)
 		return
 	}
@@ -417,7 +423,7 @@ func (s *server) driveSync(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) driveUnlink(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("trip")
-	if _, err := s.store.AlbumIndex(r.Context(), id, album.Where{}); err != nil {
+	if _, err := s.tripName(r, id); err != nil {
 		s.fail(w, err)
 		return
 	}
@@ -430,7 +436,12 @@ func (s *server) driveUnlink(w http.ResponseWriter, r *http.Request) {
 
 // driveLink links the trip to a folder chosen in the browser ("folder", "rk") or
 // pasted as a link ("link").
-func (s *server) driveLink(w http.ResponseWriter, r *http.Request, t album.Trip) {
+func (s *server) driveLink(w http.ResponseWriter, r *http.Request) {
+	t, err := s.tripName(r, r.PathValue("trip"))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
 	cleanup, err := parseForm(w, r)
 	defer cleanup()
 	if err != nil {
@@ -495,7 +506,7 @@ var driveSources = []struct{ key, label string }{
 
 func (s *server) driveFolders(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	t, err := s.store.Trip(r.Context(), q.Get("trip"))
+	t, err := s.tripName(r, q.Get("trip"))
 	if err != nil {
 		s.fail(w, err)
 		return
