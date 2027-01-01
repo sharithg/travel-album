@@ -1,0 +1,4 @@
+data/
+/album
+.DS_Store
+.env

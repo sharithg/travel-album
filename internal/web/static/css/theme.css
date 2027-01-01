@@ -1,0 +1,50 @@
+.screen { max-width: 430px; margin: 0 auto; padding: max(48px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 20px; overflow-wrap: anywhere; }
+.top { display: flex; align-items: center; justify-content: space-between; }
+h1 { font-size: 30px; line-height: 1.1; }
+.close { margin-right: -10px; color: var(--navy); }
+.close .icon { width: 24px; height: 24px; }
+
+/* The preview takes its colours from the --t-* values on the element. */
+.preview { border-radius: 20px; overflow: hidden; background: var(--t-bg); color: var(--t-text); box-shadow: 0 0 0 1px var(--line); }
+.preview img, .blank { display: block; width: 100%; height: 170px; object-fit: cover; object-position: 50% 75%; }
+.blank { display: grid; place-items: center; background: var(--t-sea); font-size: 32px; }
+.words { padding: 16px 18px 18px; }
+.when { font-size: 15px; font-weight: 600; color: var(--t-label); }
+.title { margin-top: 4px; font-family: var(--t-font); font-weight: var(--t-weight); font-size: 25px; line-height: 1.12; }
+.route { display: flex; align-items: center; margin-top: 16px; }
+.dot { width: 14px; height: 14px; border-radius: 50%; background: var(--t-off); }
+.leg { flex: 1; height: 6px; background: var(--t-off); }
+.dot.done, .leg.done { background: var(--t-accent); }
+.now { width: 26px; height: 26px; border-radius: 50%; background: var(--t-bg); border: 7px solid var(--t-accent); }
+
+form { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+legend { margin-bottom: 10px; font-size: 16px; font-weight: 700; }
+.hint { margin-top: 10px; font-size: 15px; line-height: 1.4; color: var(--muted); }
+noscript .hint { margin: 0 0 10px; }
+
+label { position: relative; cursor: pointer; }
+label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+/* Selection ring, as drawn. Keyboard focus adds an outline outside it. */
+.tile, .swatch, .fonts span { box-shadow: 0 0 0 1px #A9B8C8; }
+input:checked + .tile, input:checked + .swatch, input:checked + span { box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--navy); }
+input:focus-visible + .tile, input:focus-visible + .swatch, .fonts input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 8px; }
+
+.presets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.presets label { display: flex; flex-direction: column; gap: 6px; text-align: center; }
+.tile { display: flex; align-items: center; justify-content: center; height: 64px; border-radius: 14px; }
+.tile i { width: 12px; height: 12px; border-radius: 50%; background: var(--line); }
+.tile b { width: 14px; height: 5px; background: var(--line); }
+.presets .name { font-size: 14px; font-weight: 600; }
+.presets input:checked ~ .name { box-shadow: none; }
+
+.swatches { display: flex; justify-content: space-between; }
+.swatches label { width: 44px; height: 44px; }
+.swatch { display: block; width: 44px; height: 44px; border-radius: 12px; }
+.swatch.round { border-radius: 50%; }
+
+.fonts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.fonts span { display: flex; align-items: center; justify-content: center; height: 52px; padding: 0 2px; border-radius: 14px; background: var(--white); font-size: min(18px, 4.7vw); }
+.font-bold { font-family: var(--font-head); font-weight: 700; }
+.font-story { font-family: 'Young Serif', serif; font-weight: 400; }
+.font-clean { font-family: var(--font-body); font-weight: 700; }
+.save { width: 100%; font-size: 18px; flex-shrink: 0; }

@@ -1,0 +1,56 @@
+{{define "content"}}
+<main class="screen">
+<header class="top">
+<h1>{{.Heading}}</h1>
+<a class="icon-btn close" href="{{.CloseURL}}" aria-label="Close">{{template "icon-close"}}</a>
+</header>
+{{with .Error}}<p class="error" role="alert" tabindex="-1" autofocus>{{.}}</p>{{end}}
+<form method="post" action="{{.Action}}" enctype="multipart/form-data">
+<fieldset class="photos{{if not (or .Photos .ExtraPhotos)}} none{{else if not (or .ExtraPhotos (gt (len .Photos) 1))}} single{{end}}">
+<legend class="sr-only">Photos. {{plural .PhotoCount "photo"}}. The one you choose is the cover.</legend>
+{{range .Photos}}
+<label class="tile photo"><input type="radio" name="cover" value="{{.ID}}"{{if .Cover}} checked{{end}} aria-label="Cover: {{.Image.Alt}}"><img src="{{.Image.URL}}" alt="{{.Image.Alt}}"><span class="badge" aria-hidden="true">Cover</span></label>
+{{end}}
+{{if .ExtraPhotos}}<div class="tile extra">+{{.ExtraPhotos}}<span class="sr-only"> more photos</span></div>{{end}}
+<label class="tile add"><span>Add photos</span><input type="file" name="photos" accept="{{.Accept}}" multiple></label>
+</fieldset>
+<p class="chosen" role="status"></p>
+<div class="pair">
+<div><label class="field-label" for="title">Title</label><input class="field" id="title" name="title" value="{{.Form.Title}}" maxlength="200" required></div>
+<div><label class="field-label" for="time">Time</label><input class="field" id="time" name="time" value="{{.Form.Time}}" placeholder="15:10" pattern="([01]?[0-9]|2[0-3]):[0-5][0-9]" title="A time like 09:20 or 15:10" maxlength="5" autocomplete="off"></div>
+</div>
+<div><label class="field-label" for="caption">What happened?</label><textarea class="field" id="caption" name="caption" rows="3" maxlength="2000">
+{{.Form.Caption}}</textarea></div>
+<details class="place"{{if or .IsNew .Error}} open{{end}}>
+<summary>
+{{if .HasMap}}{{with .Mini}}<svg width="118" height="104" viewBox="{{.ViewBox}}" role="img" aria-label="{{.Aria}}">
+<path d="M38 234L37 275L31 292L37 301L54 300L68 294L74 300L58 306L52 329L75 322L86 345H150V200H50Z" fill="#E4EBDD"/>
+<circle cx="{{.PinX}}" cy="{{.PinY}}" r="12" fill="#10213D"/><circle cx="{{.PinX}}" cy="{{.PinY}}" r="7" fill="#F6B91A"/>
+{{if .HasRef}}<circle cx="{{.RefX}}" cy="{{.RefY}}" r="3.5" fill="#46566E"/><text x="{{.RefLabelX}}" y="{{.RefLabelY}}" font-family="Figtree, sans-serif" font-size="12" font-weight="600" fill="#33445E">{{.RefName}}</text>{{end}}
+</svg>{{end}}{{else}}<span class="nomap">{{template "icon-pin"}}</span>{{end}}
+<span class="summary">
+<span class="pname">{{if .Form.Place}}{{.Form.Place}}{{else}}No place yet{{end}}</span>
+{{with .PlaceNote}}<span class="pnote">{{.}}</span>{{end}}
+<span class="change">{{if .Form.Place}}Change place{{else}}Add a place{{end}}</span>
+</span>
+</summary>
+<div class="details">
+<div><label class="field-label" for="place">Place</label><input class="field" id="place" name="place" value="{{.Form.Place}}" maxlength="200"></div>
+<div><label class="field-label" for="city">City</label><input class="field" id="city" name="city" value="{{.Form.City}}" maxlength="200"></div>
+<div><label class="field-label" for="day">Day</label><input class="field" id="day" type="date" name="day" value="{{.Form.Day}}" required list="days">
+<datalist id="days">{{range .DayOptions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</datalist></div>
+<fieldset class="category"><legend class="field-label">Category</legend>
+<div class="choices two">{{range .Categories}}<label><input type="radio" name="category" value="{{.Value}}"{{if .Selected}} checked{{end}}><span>{{.Label}}</span></label>{{end}}</div>
+</fieldset>
+{{if .HasMap}}<p class="hint">Changing the place removes the pin from the map.</p>{{end}}
+</div>
+</details>
+<div class="verdict"><fieldset><legend class="field-label">Would you recommend it?</legend>
+<input class="sr-only none-radio" type="radio" id="verdict-none" name="verdict" value=""{{if not .Form.Verdict}} checked{{end}}><label class="clear" for="verdict-none">Clear<span class="sr-only"> recommendation</span></label>
+<div class="choices">{{range .Verdicts}}<label><input type="radio" name="verdict" value="{{.Value}}"{{if .Selected}} checked{{end}}><span>{{.Label}}</span></label>{{end}}</div>
+<label class="field-label tip-label" for="tip">Tip for next time</label><input class="field" id="tip" name="tip" value="{{.Form.Tip}}" maxlength="500">
+</fieldset></div>
+<button class="btn btn-primary save">Save moment</button>
+</form>
+</main>
+{{end}}

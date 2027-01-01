@@ -1,0 +1,29 @@
+{{define "content"}}
+<main class="screen">
+<header class="top">
+<h1>My trips</h1>
+<a class="btn btn-primary new" href="{{.NewURL}}">{{template "icon-plus"}}New trip</a>
+</header>
+{{if .Trips}}
+<ul class="trips">
+{{range .Trips}}
+<li{{if .Featured}} class="featured"{{end}}>
+<a class="card" href="{{.URL}}">
+{{if .HasCover}}<img class="cover" src="{{.Cover.URL}}" alt="{{.Cover.Alt}}" style="object-position: {{.Cover.Position}}">{{else}}<span class="cover blank">{{template "icon-pin"}}</span>{{end}}
+<div class="about">
+{{if .Dots}}<div class="route" style="--accent: {{.Accent}}" aria-hidden="true">{{range .Dots}}{{if .Flex}}<span class="leg" style="flex-grow: {{.Flex}}"></span>{{end}}<span class="dot"></span>{{end}}</div>{{end}}
+<h2>{{.Name}}</h2>
+<p>{{.Meta}}</p>
+</div>
+</a>
+</li>
+{{end}}
+</ul>
+{{else}}
+<div class="empty">
+<h2>No trips yet</h2>
+<p>Start one and add your photos. They are sorted into days for you.</p>
+</div>
+{{end}}
+</main>
+{{end}}

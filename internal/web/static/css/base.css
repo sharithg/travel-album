@@ -1,0 +1,55 @@
+/* Shared by every page. Page rules belong in css/<page>.css. */
+:root {
+  --navy: #10213D;      /* ink, dark surfaces */
+  --navy-2: #28456B;    /* tab track, map sea on dark */
+  --gold: #F6B91A;
+  --gold-hover: #FFD768;
+  --tip: #FFE9B0;
+  --paper: #EEF3F6;
+  --white: #fff;
+  --blue: #2859A8;
+  --muted: #46566E;
+  --text-soft: #33445E;
+  --mist: #DCE6F0;      /* body text on navy; map land */
+  --mist-2: #B9C9DB;    /* secondary text on navy */
+  --line: #C6D3DE;
+  --tile: #D3DEE7;
+  --field: #8496AD;
+  --dash: #5E7390;
+  --dot-ring: #7F96B5;
+  --track: #3D5578;
+  --sea: #A9CFE3;
+  --land: #E4EBDD;
+  --font-head: 'Bricolage Grotesque', sans-serif;
+  --font-body: Figtree, system-ui, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body, h1, h2, h3, p, ul, ol, figure, fieldset, legend { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+fieldset { border: 0; min-width: 0; }
+img, svg { display: block; max-width: 100%; }
+body { background: var(--paper); color: var(--navy); font-family: var(--font-body); -webkit-text-size-adjust: 100%; }
+h1, h2 { font-family: var(--font-head); font-weight: 700; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--blue); }
+a:hover { color: var(--navy); }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.on-dark :focus-visible, .on-dark:focus-visible { outline-color: var(--white); }
+
+/* Pill button: add a colour variant; set height and font-size per page. */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  height: 56px; padding: 0 22px; border: 0; border-radius: 999px;
+  font-size: 17px; font-weight: 700; text-decoration: none; cursor: pointer;
+}
+.btn-primary, .btn-primary:hover { background: var(--navy); color: var(--white); }
+.btn-gold, .btn-gold:hover { background: var(--gold); color: var(--navy); }
+.btn-outline, .btn-outline:hover { background: transparent; border: 2px solid var(--navy); color: var(--navy); }
+.icon-btn { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; }
+.icon { width: 1.1em; height: 1.1em; flex-shrink: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

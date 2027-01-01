@@ -1,0 +1,86 @@
+/* TV trip opener, drawn at 1440x810. --u is one design pixel.
+   Colours and lettering are the trip theme's --t-* properties. */
+.page-opener {
+  --u: min(calc(100vw / 1440), calc(100vh / 810));
+  background: var(--t-bg);
+  color: var(--t-text);
+}
+.opener :focus-visible { outline-color: var(--t-text); }
+.opener { display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
+
+.opener-map { flex-shrink: 0; width: calc(470 * var(--u)); height: 100%; background: var(--t-sea); }
+.opener-land { fill: var(--t-land); }
+.opener-route { fill: none; stroke: var(--t-accent); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.opener-dots { fill: var(--t-text); stroke: var(--t-bg); stroke-width: 2.5; }
+.opener-labels { font-family: var(--font-body); font-size: 9px; font-weight: 700; fill: var(--t-bg); }
+.opener-labels .light { fill: var(--t-text); }
+/* Light grounds: land and dots are as pale as the background, so draw in text colour. */
+.is-light .opener-dots { fill: var(--t-bg); stroke: var(--t-text); }
+.is-light .opener-labels { fill: var(--t-text); }
+
+.opener-body {
+  flex: 1; min-width: 0; min-height: 0; overflow: hidden auto;
+  display: flex; flex-direction: column;
+  padding: calc(72 * var(--u)) calc(56 * var(--u)) calc(56 * var(--u)) calc(64 * var(--u));
+}
+.opener-body > * { flex-shrink: 0; overflow-wrap: anywhere; }
+.opener-date { margin-bottom: calc(14 * var(--u)); font-size: calc(22 * var(--u)); font-weight: 600; color: var(--t-label); }
+.opener-title { font-family: var(--t-font); font-weight: var(--t-weight); font-size: calc(104 * var(--u)); line-height: .95; letter-spacing: -.025em; }
+.opener-title.is-long { font-size: calc(72 * var(--u)); line-height: 1; }
+.opener-title.is-very-long { font-size: calc(52 * var(--u)); line-height: 1.04; }
+.opener-summary {
+  max-width: calc(620 * var(--u)); margin-top: calc(20 * var(--u));
+  font-size: calc(25 * var(--u)); line-height: 1.4; color: var(--t-soft);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+}
+.opener-start {
+  align-self: flex-start; margin-top: calc(32 * var(--u));
+  height: calc(64 * var(--u)); gap: calc(12 * var(--u));
+  padding: 0 calc(30 * var(--u)) 0 calc(26 * var(--u));
+  font-size: calc(21 * var(--u));
+}
+.opener .opener-start { background: var(--t-accent); color: var(--t-ink); }
+.opener-start svg { width: calc(22 * var(--u)); height: calc(22 * var(--u)); }
+
+/* One column per day; long trips scroll sideways. */
+.opener-days {
+  margin-top: auto; padding-top: calc(4 * var(--u));
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(calc(124 * var(--u)), 1fr);
+  column-gap: calc(14 * var(--u));
+  overflow: auto hidden; scrollbar-width: thin; scrollbar-color: var(--t-off) transparent;
+}
+.opener-days li { position: relative; min-width: 0; display: flex; flex-direction: column; }
+/* The route line: a segment from each day's dot to the next one's. */
+.opener-days li:not(:last-child)::before {
+  content: ""; position: absolute; left: calc(12 * var(--u)); top: calc(142 * var(--u));
+  width: calc(100% + 14 * var(--u)); height: calc(8 * var(--u)); background: var(--t-accent);
+}
+.opener-days img, .opener-noimage {
+  display: block; width: 100%; height: calc(118 * var(--u)); object-fit: cover;
+  border-radius: calc(10 * var(--u));
+}
+.opener-noimage { background: var(--t-sea); }
+.opener-dot {
+  position: relative; z-index: 1; flex-shrink: 0;
+  width: calc(24 * var(--u)); height: calc(24 * var(--u));
+  margin: calc(16 * var(--u)) 0 calc(12 * var(--u));
+  border: calc(6 * var(--u)) solid var(--t-accent); border-radius: 50%; background: var(--t-dot);
+}
+.opener-day { font-family: var(--t-font); font-size: calc(22 * var(--u)); font-weight: var(--t-weight); }
+.opener-line {
+  font-size: calc(17 * var(--u)); line-height: 1.35; color: var(--t-soft);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+}
+
+/* Narrow or tall windows: stack and scroll. */
+@media (max-width: 899px), (max-aspect-ratio: 5/4) {
+  .page-opener { --u: 1px; }
+  .opener { flex-direction: column-reverse; justify-content: flex-end; height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible; }
+  .opener-body { flex: none; overflow: visible; padding: 40px 24px 24px; }
+  .opener-title { font-size: 64px; }
+  .opener-title.is-long { font-size: 48px; }
+  .opener-title.is-very-long { font-size: 36px; }
+  .opener-summary { font-size: 20px; }
+  .opener-days { margin-top: 40px; grid-auto-columns: minmax(140px, 1fr); }
+  .opener-map { align-self: center; width: min(100% - 48px, 360px); height: auto; aspect-ratio: 200 / 345; margin-bottom: 32px; border-radius: 16px; }
+}

@@ -1,0 +1,42 @@
+{{define "content"}}
+<main class="screen">
+<header class="top">
+<h1>Trip theme</h1>
+<a class="icon-btn close" href="{{.Trip.TimelineURL}}" aria-label="Close">{{template "icon-close"}}</a>
+</header>
+<div class="preview" style="{{.Theme.Style}}">
+{{with .Preview}}{{if .HasImage}}<img src="{{.Image.URL}}" alt="{{.Image.Alt}}">{{else}}<span class="blank">{{template "icon-pin"}}</span>{{end}}
+<div class="words">
+<div class="when">{{.Label}}</div>
+<div class="title">{{.Title}}</div>
+<div class="route" aria-hidden="true"><span class="dot done"></span><span class="leg done"></span><span class="now"></span><span class="leg"></span><span class="dot"></span><span class="leg"></span><span class="dot"></span></div>
+</div>{{end}}
+</div>
+<form method="post" action="{{.Action}}">
+<input type="hidden" name="was" value="{{.Was}}">
+<fieldset>
+<legend>Start from a theme</legend>
+<noscript><p class="hint">Choosing a different theme replaces the colours and lettering below when you save.</p></noscript>
+<div class="presets">
+{{range .Presets}}<label><input type="radio" name="preset" value="{{.Value}}" data-bg="{{.Theme.Bg}}" data-line="{{.Theme.Line}}" data-lettering="{{.Theme.Lettering}}"{{if .Selected}} checked{{end}}><span class="tile" style="background: {{.Theme.Bg}}; --line: {{.Theme.Line}}" aria-hidden="true"><i></i><b></b><i></i></span><span class="name">{{.Label}}</span></label>
+{{end}}
+</div>
+</fieldset>
+<fieldset>
+<legend>Line colour</legend>
+<div class="swatches">{{range .Lines}}<label><input type="radio" name="line" value="{{.Value}}" aria-label="{{.Label}}"{{if .Selected}} checked{{end}}><span class="swatch round" style="background: {{.Value}}"></span></label>{{end}}</div>
+</fieldset>
+<fieldset>
+<legend>Background</legend>
+<div class="swatches">{{range .Grounds}}<label><input type="radio" name="bg" value="{{.Value}}" aria-label="{{.Label}}"{{if .Selected}} checked{{end}}><span class="swatch" style="background: {{.Value}}"></span></label>{{end}}</div>
+<p class="hint">Text turns light or dark by itself so it stays readable.</p>
+</fieldset>
+<fieldset>
+<legend>Lettering</legend>
+<div class="fonts">{{range .Letterings}}<label><input type="radio" name="lettering" value="{{.Value}}"{{if .Selected}} checked{{end}}><span class="font-{{.Value}}">{{.Label}}</span></label>{{end}}</div>
+</fieldset>
+<button class="btn btn-primary save">Save theme</button>
+</form>
+<script type="application/json" id="styles">{{.StylesJSON}}</script>
+</main>
+{{end}}

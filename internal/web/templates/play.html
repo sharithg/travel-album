@@ -1,0 +1,40 @@
+{{define "content"}}
+{{if .HasSlides}}
+<main class="player" style="{{.Theme.Style}}" data-start="{{.Start}}">
+<div class="media">
+<img id="photo" {{if .Current.HasImage}}src="{{.Current.Image.URL}}" alt="{{.Current.Image.Alt}}" style="object-position: {{.Current.Image.Position}}"{{else}}alt="" hidden{{end}} draggable="false">
+<a class="zone prev" aria-label="Previous moment" draggable="false"{{if gt .Start 0}} href="?m={{(index .Slides (add .Start -1)).ID}}"{{end}}></a>
+<a class="zone next" aria-label="Next moment" draggable="false"{{if lt (add .Start 1) (len .Slides)}} href="?m={{(index .Slides (add .Start 1)).ID}}"{{end}}></a>
+<a class="close" href="{{.CloseURL}}" aria-label="Close slideshow">{{template "icon-close"}}</a>
+</div>
+<div class="words">
+{{with .Current}}
+<p class="when">{{.When}}</p>
+<h1>{{.Title}}</h1>
+<p class="caption">{{.Caption}}</p>
+<div class="place"{{if not .PhonePlace}} hidden{{end}}>{{template "icon-pin"}}<span>{{.PhonePlace}}</span></div>
+{{end}}
+</div>
+<p class="sr-only" id="status" role="status"></p>
+<nav aria-label="Trip timeline">
+<div class="track">
+{{range $d := .Days}}
+<div class="day" style="--stops: {{$d.Count}}">
+<div class="stops">
+{{range $d.Stops}}<a class="stop{{if eq .Index 0}} first{{end}}{{if eq (add .Index 1) (len $.Slides)}} last{{end}}{{if lt .Index $.Start}} past{{end}}" href="?m={{.ID}}" aria-label="{{.Title}}"{{if eq .Index $.Start}} aria-current="true"{{end}}><span class="dot"></span></a>{{end}}
+</div>
+<span class="weekday">{{$d.Weekday}}</span>
+</div>
+{{end}}
+</div>
+</nav>
+<script type="application/json" id="slides">{{.SlidesJSON}}</script>
+</main>
+{{else}}
+<main class="player none" style="{{.Theme.Style}}">
+<h1>{{.Trip.Name}}</h1>
+<p>No moments to show yet.</p>
+<a class="btn" href="{{.CloseURL}}">Back to the timeline</a>
+</main>
+{{end}}
+{{end}}

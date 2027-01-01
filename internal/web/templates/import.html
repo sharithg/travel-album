@@ -1,0 +1,83 @@
+{{define "content"}}
+<main class="screen">
+<a class="up" href="{{.Trip.TripsURL}}">{{template "icon-prev"}}My trips</a>
+<div>
+<h1>{{if .Days}}{{.Heading}}{{else if .Undated}}Give your photos a day{{else}}No photos yet{{end}}</h1>
+<p class="intro">{{if .Days}}{{.Intro}}{{else if .Undated}}None of these photos says when it was taken. Choose a date for them to start the timeline.{{else}}{{.Trip.Name}} has no photos to sort. You can still write down a moment.{{end}}</p>
+</div>
+
+{{if .Undated}}
+<section class="undated" aria-labelledby="undated-h">
+<h2 id="undated-h">{{.UndatedHeading}}</h2>
+<div class="strip">
+{{if le (len .Undated) 12}}{{range .Undated}}<img src="{{.Image.URL}}" alt="{{.Image.Alt}}" style="object-position: {{.Image.Position}}">{{end}}
+{{else}}{{range slice .Undated 0 11}}<img src="{{.Image.URL}}" alt="{{.Image.Alt}}" style="object-position: {{.Image.Position}}">{{end}}<span class="rest">+{{add (len .Undated) -11}}</span>{{end}}
+</div>
+<button type="button" class="btn btn-primary choose" popovertarget="undated">Choose their days</button>
+<dialog popover id="undated" class="sheet" aria-labelledby="undated-t">
+<div class="sheet-head"><h2 id="undated-t">Choose their days</h2><button type="button" class="icon-btn" popovertarget="undated" popovertargetaction="hide" aria-label="Close">{{template "icon-close"}}</button></div>
+<form method="post" action="{{.AssignURL}}">
+<ul class="rows">
+{{range $i, $p := .Undated}}
+<li>
+<label class="pick"><input type="checkbox" name="photo" value="{{$p.ID}}" checked aria-label="Include {{$p.Image.Alt}}, photo {{add $i 1}}"><img src="{{$p.Image.URL}}" alt="{{$p.Image.Alt}}" loading="lazy" style="object-position: {{$p.Image.Position}}"></label>
+<label class="where"><span>Photo {{add $i 1}}{{with $p.Time}}, {{.}}{{end}}</span>
+{{if $.DayOptions}}<select name="day_{{$p.ID}}"><option value="">Choose a day</option>{{range $.DayOptions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
+{{else}}<input type="date" name="day_{{$p.ID}}">{{end}}
+</label>
+</li>
+{{end}}
+</ul>
+<div class="foot">
+<label class="newday"><span>{{if .DayOptions}}Another date, for ticked photos{{else}}One date for all ticked photos{{end}}</span><input type="date" name="newday"></label>
+<button class="btn btn-primary">Save days</button>
+</div>
+</form>
+</dialog>
+</section>
+{{end}}
+
+{{if .Days}}
+<section class="days" aria-label="Sorted days">
+<div class="line" aria-hidden="true"></div>
+{{range $d := .Days}}
+<div class="day">
+<span class="ring" aria-hidden="true"></span>
+<div class="day-head"><h2><strong>{{$d.Label}}</strong> {{$d.City}}</h2><p>{{plural $d.Count "photo"}}</p></div>
+<div class="thumbs">
+{{range $d.Thumbs}}<img src="{{.URL}}" alt="" loading="lazy" style="object-position: {{.Position}}">{{end}}
+<button type="button" class="more" popovertarget="day-{{$d.Date}}" aria-label="{{$d.MoreLabel}}">{{if gt $d.More 0}}+{{$d.More}}{{else}}Move{{end}}</button>
+</div>
+<dialog popover id="day-{{$d.Date}}" class="sheet" aria-labelledby="t-{{$d.Date}}">
+<div class="sheet-head"><h2 id="t-{{$d.Date}}">{{$d.Label}}</h2><button type="button" class="icon-btn" popovertarget="day-{{$d.Date}}" popovertargetaction="hide" aria-label="Close">{{template "icon-close"}}</button></div>
+<form method="post" action="{{$.AssignURL}}">
+<ul class="rows">
+{{range $i, $p := $d.Photos}}
+<li>
+<label class="pick"><input type="checkbox" name="photo" value="{{$p.ID}}" aria-label="Include {{$p.Image.Alt}}, photo {{add $i 1}}"><img src="{{$p.Image.URL}}" alt="{{$p.Image.Alt}}" loading="lazy" style="object-position: {{$p.Image.Position}}"></label>
+<label class="where"><span>Photo {{add $i 1}}{{with $p.Time}}, {{.}}{{end}}</span>
+<select name="day_{{$p.ID}}"><option value="">Keep on this day</option>{{range $.DayOptions}}{{if ne .Value $d.Date}}<option value="{{.Value}}">Move to {{.Label}}</option>{{end}}{{end}}<option value="none">Remove the date</option></select>
+</label>
+</li>
+{{end}}
+</ul>
+{{if lt (len $d.Photos) $d.Count}}<p class="note">{{len $d.Photos}} of these {{$d.Count}} photos have a file that can be moved.</p>{{end}}
+<div class="foot">
+<label class="newday"><span>Another date, for ticked photos</span><input type="date" name="newday"></label>
+<button class="btn btn-primary">Move photos</button>
+</div>
+</form>
+</dialog>
+</div>
+{{end}}
+</section>
+{{end}}
+
+{{if or .Days .Undated}}
+<form method="post" action="{{.BuildURL}}"><button class="btn btn-primary build">Build the timeline</button></form>
+{{else}}
+<a class="btn btn-primary build" href="{{.Trip.AddMomentURL}}">{{template "icon-plus"}}Add a moment</a>
+<a class="btn btn-outline" href="{{.Trip.TimelineURL}}">Go to the timeline</a>
+{{end}}
+</main>
+{{end}}

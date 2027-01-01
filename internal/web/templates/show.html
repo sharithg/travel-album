@@ -1,0 +1,60 @@
+{{define "content"}}
+<style>body { {{.Theme.Style}} }</style>
+<main class="show" style="{{.Theme.Style}}">
+{{if .HasSlides}}
+<a class="show-close" href="{{.CloseURL}}">Back to the timeline</a>
+<div class="show-top">
+<section class="show-panel" aria-label="Current moment">
+{{with .Current}}<div class="show-text">
+<p class="show-when" data-f="tvWhen">{{.TVWhen}}</p>
+<h1>{{.Title}}</h1>
+<p class="show-caption" data-f="caption"{{if not .Caption}} hidden{{end}}>{{.Caption}}</p>
+<div class="show-rec"{{if not (or .Verdict .Tip)}} hidden{{end}}>
+<p class="show-verdict" data-f="verdict"{{if not .Verdict}} hidden{{end}}>{{.Verdict}}</p>
+<p class="show-tip" data-f="tip"{{if not .Tip}} hidden{{end}}>{{.Tip}}</p>
+</div>
+</div>{{end}}
+<div class="show-where">
+{{if .HasMap}}<svg class="show-map" viewBox="0 0 150 345" role="img" aria-label="{{.MapAria}}"{{if not .Current.HasPin}} hidden{{end}}>
+<path class="show-land" d="M81 0L94 55L89 106L79 155L63 210L38 234L37 275L31 292L37 301L54 300L68 294L74 300L58 306L52 329L75 322L86 345H150V0Z"/>
+<path class="show-route" d="{{.MapRoute}}"/>
+<circle class="show-halo" cx="{{.Current.MapX}}" cy="{{.Current.MapY}}" r="17"/><circle class="show-pin" cx="{{.Current.MapX}}" cy="{{.Current.MapY}}" r="11"/>
+</svg>{{end}}
+<div class="show-names">
+<p class="show-place" data-f="place">{{.Current.Place}}</p>
+<p class="show-city" data-f="city">{{.Current.City}}</p>
+</div>
+</div>
+</section>
+<div class="show-stage">
+<img class="show-photo" {{if .Current.HasImage}}src="{{.Current.Image.URL}}" alt="{{.Current.Image.Alt}}"{{else}}alt="" hidden{{end}}>
+<p class="show-nophoto"{{if .Current.HasImage}} hidden{{end}}>No photo for this moment</p>
+<div class="show-controls" hidden>
+<button type="button" class="show-step" data-step="-1" aria-label="Previous moment">{{template "icon-prev"}}</button>
+<button type="button" class="show-play">Play</button>
+<button type="button" class="show-step" data-step="1" aria-label="Next moment">{{template "icon-next"}}</button>
+</div>
+</div>
+</div>
+<nav class="show-timeline" aria-label="Trip timeline">
+{{range $d, $day := .Days}}<div class="show-day{{if eq $d $.Current.DayIndex}} is-today{{end}}" style="--n: {{$day.Count}}">
+<h2 class="show-dayhead"><span class="show-date">{{$day.Date}}</span> <span class="show-daycity">{{$day.City}}</span></h2>
+<ol class="show-stops">{{range $day.Stops}}
+<li><a class="stop {{if lt .Index $.Start}}is-past{{else if eq .Index $.Start}}is-current{{else}}is-future{{end}}{{if eq .Index 0}} is-first{{end}}{{if eq (add .Index 1) (len $.Slides)}} is-last{{end}}" href="?m={{.ID}}" aria-label="{{.Title}}"{{if eq .Index $.Start}} aria-current="step"{{end}}>
+<span class="stop-track"><span class="stop-line"></span><span class="stop-lead"></span><span class="stop-dot"></span></span>
+<span class="stop-label">{{.Short}}</span>
+</a></li>{{end}}
+</ol>
+</div>{{end}}
+</nav>
+<p class="sr-only" aria-live="polite" id="announce"></p>
+<script type="application/json" id="slides">{{.SlidesJSON}}</script>
+{{else}}
+<div class="show-empty">
+<h1>{{.Trip.Name}}</h1>
+<p>No moments to show yet.</p>
+<a class="btn btn-gold" href="{{.CloseURL}}">Back to the timeline</a>
+</div>
+{{end}}
+</main>
+{{end}}
