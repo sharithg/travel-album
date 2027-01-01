@@ -1,19 +1,20 @@
 {{define "content"}}
 <style>body { {{.Theme.Style}} }</style>
 {{if .HasSlides}}
-<main class="story" data-start="{{.Start}}" data-photo="{{.PhotoIndex}}" data-days="{{.DayCount}}" data-album="{{.Trip.TimelineURL}}">
+<main class="story" data-start="{{.Start}}" data-photo="{{.PhotoIndex}}" data-album="{{.Trip.TimelineURL}}" data-mode="{{.Play.Mode}}" data-scope="{{.Play.Scope}}" data-speed="{{.Play.Speed}}"{{if .Autoplay}} data-play-now{{end}}>
 <header class="story-head">
 <div class="story-brand" data-chrome data-row>
 <a class="round" href="{{.Trip.TripsURL}}" aria-label="My trips" title="My trips">{{template "icon-home"}}</a>
 <div class="story-trip">
 <p class="story-name">{{.Trip.Name}}</p>
-<p class="story-daycount">{{.Current.DayLabel}} of {{.DayCount}}</p>
+<p class="story-daycount">{{.Current.DayLabel}}</p>
 </div>
 </div>
 <nav class="story-days" aria-label="Days" data-chrome data-row>
 {{range $i, $d := .Days}}<a class="day" href="{{$d.URL}}" data-first="{{$d.First}}" data-date="{{$d.Date}}"{{if $d.City}} title="{{$d.City}}"{{end}}{{if eq $i $.Current.Day}} aria-current="true"{{end}}>{{$d.Label}}</a>
 {{end}}</nav>
 <div class="story-actions" data-chrome data-row>
+<a class="round settings" href="{{.SettingsURL}}" data-play aria-label="Slideshow settings" title="Slideshow settings"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M4 7H13M19 7H20M4 17H5M11 17H20"/><circle cx="16" cy="7" r="2.8"/><circle cx="8" cy="17" r="2.8"/></svg></a>
 <button type="button" class="round cinema-on" aria-label="Cinema mode" title="Cinema mode" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6H21V18H3ZM3 10H21M8 6L6 10M13 6L11 10M18 6L16 10"/></svg></button>
 <button type="button" class="round fullscreen" aria-label="Full screen" title="Full screen" aria-pressed="false" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg></button>
 <a class="round story-close" href="{{.CloseURL}}" aria-label="Back to the timeline" title="Back to the timeline">{{template "icon-close"}}</a>
@@ -32,13 +33,15 @@
 </div>
 <div class="over-side">
 <button type="button" class="details-toggle" aria-expanded="false" aria-controls="details"{{if not (or .Current.Caption .Current.Verdict .Current.Tip)}} hidden{{end}}>Details</button>
-<p class="count"{{if not .Photo.URL}} hidden{{end}}>{{add .PhotoIndex 1}} / {{.Current.CountLabel}}</p>
+<p class="count"{{if not .Photo.URL}} hidden{{end}}>{{add .PhotoIndex 1}} / {{plural .Current.Count "photo"}}</p>
+{{if ne .Play.Mode "complete"}}<p class="mode-line"><span>{{.ModeName}}</span> <a class="all-photos" href="{{.AllURL}}"{{if not .AllURL}} hidden{{end}}>{{.AllLabel}}</a></p>{{end}}
 </div>
 </div>
 {{if .Map}}<div class="story-map" data-chrome>
 <button type="button" class="map-toggle" aria-expanded="true">Map</button>
 {{template "map-corner" .Start}}
 </div>{{end}}
+<p class="ended" hidden></p>
 <button type="button" class="cinema-off" hidden>Exit cinema</button>
 </div>
 <section class="details" id="details" aria-label="About this moment" tabindex="0" data-chrome data-row{{if not (or .Current.Caption .Current.Verdict .Current.Tip)}} hidden{{end}}>

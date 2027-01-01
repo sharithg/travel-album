@@ -27,7 +27,7 @@ var assets embed.FS
 // static/css/<name>.css and optionally static/js/<name>.js.
 var pages = []string{"trips", "newtrip", "import", "timeline", "places", "moment", "opener", "show", "theme",
 	"photos", "add", "drive", "driveaccount", "drivefolders",
-	"duplicates", "remove", "gallery", "mapview"}
+	"duplicates", "remove", "gallery", "mapview", "playback"}
 
 // funcs are available to every template.
 var funcs = template.FuncMap{
@@ -93,7 +93,8 @@ func New(store *album.Store, blobs blob.Store, sync ...*drive.Service) (http.Han
 	mux.HandleFunc("POST /trips/{trip}/moments", s.withTrip(s.createMoment))
 	mux.HandleFunc("GET /trips/{trip}/moments/{moment}/edit", s.withTrip(s.editMoment))
 	mux.HandleFunc("POST /trips/{trip}/moments/{moment}", s.withTrip(s.saveMoment))
-	mux.HandleFunc("GET /trips/{trip}/moments/{moment}/photos", s.withTrip(s.momentPhotoList))
+	mux.HandleFunc("GET /trips/{trip}/moments/{moment}/photos", s.momentPhotoList)
+	mux.HandleFunc("GET /trips/{trip}/playback", s.withTrip(s.playback))
 	mux.HandleFunc("GET /trips/{trip}/open", s.withTrip(s.opener))
 	mux.HandleFunc("GET /trips/{trip}/show", s.withTrip(s.slideshow))
 	mux.HandleFunc("GET /trips/{trip}/play", s.withTrip(playRedirect))

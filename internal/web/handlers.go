@@ -575,7 +575,7 @@ func apply(m *album.Moment, f MomentForm) {
 
 func (s *server) opener(w http.ResponseWriter, r *http.Request, t album.Trip) {
 	v := OpenerView{Page: s.page("opener", t.Name), Trip: links(t), Theme: themeStyle(t.Theme), Summary: t.Summary}
-	v.StartURL = v.Trip.ShowURL
+	v.StartURL = startURL(v.Trip.ShowURL, r.URL.Query())
 	for _, d := range t.Days {
 		moments := t.DayMoments(d.Date)
 		day := OpenerDay{Label: dayFormat(d.Date, "Mon 2"), Line: d.Summary}

@@ -127,7 +127,7 @@ func (s *server) fillMap(v *MapView, trip string, d album.MapData) {
 	day := selectedDay(d.DayData)
 	v.Heading, v.Summary = dayTitle(day), plural(day.Moments, "moment")+" · "+plural(day.Photos, "photo")
 	if day.Moments > 0 {
-		v.PlayDayURL = at(show, album.Where{Day: day.Date})
+		v.PlayDayURL = at(tripURL(trip)+"/playback", album.Where{Day: day.Date}, "scope", scopeDay)
 	}
 	for _, m := range d.Items {
 		pos := album.Where{Day: d.At.Day, Moment: m.ID}

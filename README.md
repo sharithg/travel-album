@@ -75,14 +75,27 @@ timeline waits for **Build the timeline** after an upload from this device; once
 it has one, new uploads join it. Drive syncs always build it.
 
 The slideshow is one page for phones, computers and TVs. It shows each photo
-whole, runs from moment to moment and day to day, and stops at the end of the
-trip. Play it at 3, 5 or 8 seconds a photo. Cinema mode leaves only the photo.
+whole and runs from moment to moment and day to day. **Show** and **Play day**
+ask what to play, and so does the settings button in the slideshow:
+
+- **Highlights** gives each day one photo for every 8, up to 5.
+- **Story** takes from every moment: all of up to 3 photos, then more for a
+  bigger moment, up to 12.
+- **Complete album** is every photo of the days, as taken. Undated photos are
+  not on the timeline, so not in the show.
+
+Highlights and Story start with each moment's cover where they take from it,
+spread the rest over its time, pass over photos that look alike and prefer
+larger ones (`internal/pick`). They leave nothing out of the album. Play the
+selected moment, the selected day or the entire trip, which goes by way of the
+opener, at 3, 5 or 8 seconds a photo; it stops at the end of what was chosen.
+The browser remembers the mode and speed. Cinema mode leaves only the photo.
 Left and right step through photos, with Shift through moments; Space plays and
 pauses. Up and down move to the controls, where the arrows and Enter reach
 everything, so a TV remote is enough.
 
-Its address holds the position (`day`, `m` and `p`), and closing it returns to
-the album there. The old `/trips/{trip}/play` address redirects to it. Escape
+Its address holds the position (`day`, `m` and `p`) and how it plays (`mode`,
+`scope` and `speed`), and closing it returns to the album there. The old `/trips/{trip}/play` address redirects to it. Escape
 goes to the album, or out of cinema mode.
 
 The opener and the slideshow have buttons to **My trips** and back to the
@@ -326,6 +339,7 @@ storage tests use a temporary bucket. Both are removed afterwards.
 | `internal/web/`     | Routes, handlers, views, templates and static files |
 | `internal/intake/`  | The one way a photo gets in, from a form or from Drive; small copies and the backfill |
 | `internal/match/`   | Decides whether two pictures are the same; pure functions |
+| `internal/pick/`    | Chooses the photos of Highlights and Story; pure functions |
 | `internal/drive/`   | Google sign-in, Drive API, sync; `drivetest/` is a fake Google |
 | `internal/blob/`    | Object storage and the upload import            |
 | `internal/testdb/`  | A throwaway schema for each test                |
@@ -349,6 +363,7 @@ rebuild.
 | `/trips/{trip}/theme`                | Slideshow theme                 |
 | `/trips/{trip}/open`                 | Trip opener                     |
 | `/trips/{trip}/show`                 | Slideshow                       |
+| `/trips/{trip}/playback`             | Play slideshow: mode, scope, speed |
 | `/trips/{trip}/play`                 | Redirects to the slideshow      |
 | `/trips/{trip}/add`                  | Add photos                      |
 | `/trips/{trip}/duplicates`           | Look-alikes and skipped files   |

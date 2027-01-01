@@ -131,7 +131,7 @@ func albumHead(trip string, d album.DayData, active string) AlbumHead {
 	u, here := tripURL(trip), carried(d)
 	h := AlbumHead{
 		Name: d.Name, DateRange: d.DateRange, TripsURL: "/", ThemeURL: u + "/theme",
-		ShowURL: at(u+"/show", here), CanShow: d.Moments > 0,
+		ShowURL: at(u+"/playback", here), CanShow: d.Moments > 0,
 		Meta: plural(d.Photos, "photo"),
 	}
 	if len(d.Days) > 0 {
@@ -235,7 +235,7 @@ func fillDay(v *AlbumView, trip, self string, d album.DayData) {
 	v.Heading, v.Summary = dayTitle(day), plural(day.Moments, "moment")+" · "+plural(day.Photos, "photo")
 	v.SelectedHasPhotos = day.Photos > 0
 	if day.Moments > 0 {
-		v.PlayDayURL = at(show, album.Where{Day: day.Date})
+		v.PlayDayURL = at(tripURL(trip)+"/playback", album.Where{Day: day.Date}, "scope", scopeDay)
 	}
 	v.LoosePhotos = d.Loose.Stored
 	for _, m := range d.Items {
