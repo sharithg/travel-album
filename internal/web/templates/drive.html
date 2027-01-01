@@ -34,6 +34,7 @@
 <div class="wide"><dt>Last synced</dt><dd data-count="last">{{.Sync.Last}}</dd></div>
 </dl>
 {{with .Error}}<p class="notice bad" role="alert">{{.}}</p>{{end}}
+{{template "review" .}}
 {{if .Failures}}
 <div class="failures">
 <h3>Could not be added</h3>

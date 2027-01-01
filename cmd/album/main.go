@@ -16,6 +16,7 @@ import (
 	"travel-album/internal/album"
 	"travel-album/internal/blob"
 	"travel-album/internal/drive"
+	"travel-album/internal/intake"
 	"travel-album/internal/web"
 )
 
@@ -92,11 +93,23 @@ func main() {
 		defer close(synced)
 		sync.Run(ctx)
 	}()
+	// Photos from before duplicates were looked for are fingerprinted quietly,
+	// one at a time; nothing waits for it.
+	indexed := make(chan struct{})
+	go func() {
+		defer close(indexed)
+		intake.Backfill(ctx, store, blobs, 100*time.Millisecond)
+	}()
 	log.Printf("listening on http://%s", *addr)
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
 	<-done
+	select {
+	case <-indexed:
+	case <-time.After(8 * time.Second):
+		log.Print("duplicate backfill did not stop in time; it resumes at the next start")
+	}
 	select {
 	case <-synced:
 	case <-time.After(8 * time.Second):

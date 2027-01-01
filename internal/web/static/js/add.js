@@ -9,6 +9,8 @@ const result = document.querySelector('.result');
 const list = result.querySelector('.failed');
 const retry = result.querySelector('.retry');
 const see = result.querySelector('.see');
+const skippedList = result.querySelector('.skipped');
+const dupes = result.querySelector('.dupes');
 
 const batchFiles = 10;
 const batchBytes = 30 * 1024 * 1024;
@@ -17,6 +19,8 @@ const maxFile = Number(form.dataset.maxFile);
 let failed = [];
 let added = 0;
 let undated = 0;
+let improved = 0;
+let skipped = [];
 let busy = false;
 
 const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -38,8 +42,9 @@ function batches(items) {
   return out;
 }
 
-async function send(batch) {
+async function send(batch, anyway = false) {
   const body = new FormData();
+  if (anyway) body.append('anyway', '1');
   for (const item of batch) {
     body.append('key', item.key);
     body.append('photos', item.file);
@@ -84,6 +89,8 @@ async function upload(items) {
       const answer = await send(batch);
       added += answer.added;
       undated += answer.undated;
+      improved += answer.improved;
+      for (const s of answer.skipped) skipped.push({ item: batch[s.index], why: s.why, match: s.match });
       for (const f of answer.failed) failed.push({ item: batch[f.index], error: f.error, retry: f.retry });
     } catch {
       for (const item of batch) failed.push({ item, error: 'Could not be uploaded', retry: true });
@@ -95,14 +102,66 @@ async function upload(items) {
   finish();
 }
 
-function finish() {
-  const url = `${form.dataset.done}?added=${added}&undated=${undated}`;
-  if (!failed.length) {
+// A skipped file is still here, so it can be sent again, to be added whatever
+// it matches. The new key makes it a new upload.
+async function addAnyway(entry, button) {
+  if (busy) return;
+  busy = true;
+  button.disabled = true;
+  entry.item.key = entry.forced ??= newKey();
+  try {
+    const answer = await send([entry.item], true);
+    if (answer.failed.length) throw new Error(answer.failed[0].error);
+    added += answer.added;
+    undated += answer.undated;
+    skipped = skipped.filter((s) => s !== entry);
+    busy = false;
+    finish(true);
+  } catch {
+    busy = false;
+    button.disabled = false;
+    button.textContent = 'Could not be added; try again';
+  }
+}
+
+function skippedRow(entry) {
+  const row = document.createElement('li');
+  if (entry.match) {
+    const img = document.createElement('img');
+    img.src = entry.match;
+    img.alt = 'The photo it matched';
+    row.append(img);
+  }
+  const text = document.createElement('span');
+  const name = document.createElement('strong');
+  name.textContent = entry.item.file.name;
+  text.append(name, ` ${entry.why}`);
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'anyway';
+  button.textContent = 'Add anyway';
+  button.setAttribute('aria-label', `Add anyway: ${entry.item.file.name}`);
+  button.addEventListener('click', () => addAnyway(entry, button));
+  row.append(text, button);
+  return row;
+}
+
+// stay keeps the results on screen even with nothing left to report.
+function finish(stay = false) {
+  const url = `${form.dataset.done}?added=${added}&undated=${undated}&skipped=${skipped.length}&improved=${improved}`;
+  if (!failed.length && !skipped.length && !stay) {
     location.assign(url);
     return;
   }
-  state.textContent = `${plural(added, 'photo')} added. ${plural(failed.length, 'file')} could not be added.`;
+  const said = [`${plural(added, 'photo')} added.`];
+  if (improved) said.push(`${improved} replaced a poorer copy.`);
+  if (skipped.length) said.push(`${plural(skipped.length, 'file')} skipped.`);
+  if (failed.length) said.push(`${plural(failed.length, 'file')} could not be added.`);
+  state.textContent = said.join(' ');
   bar.hidden = true;
+  skippedList.replaceChildren(...skipped.map(skippedRow));
+  skippedList.hidden = !skipped.length;
+  dupes.hidden = !skipped.length && !improved;
   list.replaceChildren(...failed.map((f) => {
     const row = document.createElement('li');
     const name = document.createElement('strong');
@@ -112,7 +171,7 @@ function finish() {
   }));
   retry.hidden = !failed.some((f) => f.retry);
   see.href = url;
-  see.hidden = !added;
+  see.hidden = false;
   result.hidden = false;
 }
 

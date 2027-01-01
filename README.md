@@ -205,6 +205,39 @@ images for lists and grids.
 device. Without JavaScript one request takes up to 200 photos and 200 MB; with
 it, larger selections are sent in batches and failed files can be retried.
 
+## Duplicates
+
+Within one trip, every way in (new trip, moment edit, **Add photos**, Drive sync)
+checks for pictures the trip already has. Matching runs inside the app; nothing
+is sent to an outside service.
+
+- **The same file** is skipped.
+- **The same picture resized or recompressed** (a WhatsApp copy, say): only the
+  better copy is kept. A better one replaces the image and keeps the photo's
+  place, day, moment and cover role; a poorer one is skipped, and may lend a
+  missing date or location. A day you chose is never changed.
+- **Look-alikes** (bursts, crops, edits, flat or dark pictures, anything with two
+  different capture times) are both kept and listed for you to decide.
+
+What was skipped or replaced is listed on the trip's Duplicates page, with **Add
+anyway**. A skipped upload is not kept, so choose the file again there; a Drive
+file is fetched again. In the moment editor, a picture that is in the trip but in
+no moment is moved into the one you are editing; one in another moment stays.
+
+Photos from before this are fingerprinted in the background after a start. They
+are only ever suggested, never removed.
+
+Limits:
+
+- Heavily cropped, rotated or edited copies may not be caught.
+- A very small change between two frames (under about 2% of the width) can pass
+  as the same picture when a capture time is missing, as in WhatsApp copies. The
+  second is then listed as skipped.
+- WebP cannot be decoded here, so only an identical file matches.
+
+The thresholds are in `internal/match/`. To measure them on your own photos:
+`MATCH_PHOTOS=<folder of JPEGs> go test -run Calibrate -v ./internal/match`.
+
 At startup the app waits up to a minute for the database, and likewise for
 object storage. With `S3_ENDPOINT` set it creates a missing bucket; on AWS it
 does not.
@@ -267,7 +300,8 @@ storage tests use a temporary bucket. Both are removed afterwards.
 | `cmd/album/`        | Entry point and flags                           |
 | `internal/album/`   | Domain types, store, migrations, seed data, photo metadata |
 | `internal/web/`     | Routes, handlers, views, templates and static files |
-| `internal/intake/`  | The one way a photo gets in, from a form or from Drive, and small copies |
+| `internal/intake/`  | The one way a photo gets in, from a form or from Drive; small copies and the backfill |
+| `internal/match/`   | Decides whether two pictures are the same; pure functions |
 | `internal/drive/`   | Google sign-in, Drive API, sync; `drivetest/` is a fake Google |
 | `internal/blob/`    | Object storage and the upload import            |
 | `internal/testdb/`  | A throwaway schema for each test                |
@@ -293,6 +327,7 @@ rebuild.
 | `/trips/{trip}/show`                 | Slideshow for a TV              |
 | `/trips/{trip}/play`                 | Slideshow for a phone           |
 | `/trips/{trip}/add`                  | Add photos                      |
+| `/trips/{trip}/duplicates`           | Look-alikes and skipped files   |
 | `/trips/{trip}/import/photos`        | One day's photos, in pages      |
 | `/trips/{trip}/drive`                | A trip's Drive folder and sync  |
 | `/drive`                             | Google Drive connection         |

@@ -148,7 +148,7 @@ func TestUnknownPosts(t *testing.T) {
 
 func TestTripFlow(t *testing.T) {
 	a := newApp(t)
-	w := a.multipart("/trips/new", map[string]string{"name": "New"}, png, png)
+	w := a.multipart("/trips/new", map[string]string{"name": "New"}, png, append(png[:len(png):len(png)], 1))
 	if w.Code != 303 || w.Header().Get("Location") != "/trips/new-2/import" {
 		t.Fatal(w.Code, w.Header(), w.Body)
 	}

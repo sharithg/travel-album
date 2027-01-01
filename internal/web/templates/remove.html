@@ -1,0 +1,18 @@
+{{define "content"}}
+<main class="screen">
+<a class="up" href="{{.CancelURL}}">{{template "icon-prev"}}Duplicates</a>
+<div>
+<h1>Remove one photo?</h1>
+<p class="intro">The other takes its place, as a cover too. This cannot be undone.</p>
+</div>
+<div class="sides">
+<figure class="side keep"><img src="{{.Keep.Thumb}}" alt="{{.Keep.Alt}}"><figcaption><strong>Keep</strong></figcaption></figure>
+<figure class="side drop"><img src="{{.Drop.Thumb}}" alt="{{.Drop.Alt}}"><figcaption><strong>Remove</strong></figcaption></figure>
+</div>
+<form method="post" action="{{.Action}}">
+<input type="hidden" name="keep" value="{{.Keep.ID}}"><input type="hidden" name="drop" value="{{.Drop.ID}}">
+<button class="btn btn-primary">Remove the other photo</button>
+<a class="btn btn-outline" href="{{.CancelURL}}">Cancel</a>
+</form>
+</main>
+{{end}}

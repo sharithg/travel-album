@@ -26,7 +26,8 @@ var assets embed.FS
 // pages are the page templates. Each has templates/<name>.html,
 // static/css/<name>.css and optionally static/js/<name>.js.
 var pages = []string{"trips", "newtrip", "import", "timeline", "places", "moment", "opener", "show", "play", "theme",
-	"photos", "add", "drive", "driveaccount", "drivefolders"}
+	"photos", "add", "drive", "driveaccount", "drivefolders",
+	"duplicates", "remove"}
 
 // funcs are available to every template.
 var funcs = template.FuncMap{
@@ -107,6 +108,12 @@ func New(store *album.Store, blobs blob.Store, sync ...*drive.Service) (http.Han
 	mux.HandleFunc("GET /trips/{trip}/import/photos", s.withTrip(s.photosPage))
 	mux.HandleFunc("GET /trips/{trip}/add", s.withTrip(s.addForm))
 	mux.HandleFunc("POST /trips/{trip}/photos", s.withTrip(s.addPhotos))
+	mux.HandleFunc("GET /trips/{trip}/duplicates", s.withTrip(s.duplicates))
+	mux.HandleFunc("POST /trips/{trip}/duplicates/keep-both", s.withTrip(s.keepBoth))
+	mux.HandleFunc("GET /trips/{trip}/duplicates/remove", s.withTrip(s.confirmRemove))
+	mux.HandleFunc("POST /trips/{trip}/duplicates/remove", s.withTrip(s.removeDuplicate))
+	mux.HandleFunc("POST /trips/{trip}/duplicates/skips/{skip}/add", s.withTrip(s.addSkipped))
+	mux.HandleFunc("POST /trips/{trip}/duplicates/skips/dismiss", s.withTrip(s.dismissSkips))
 	s.driveRoutes(mux)
 	static := http.FileServerFS(assets)
 	mux.HandleFunc("GET /static/", func(w http.ResponseWriter, r *http.Request) {

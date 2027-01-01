@@ -82,7 +82,7 @@ func TestMigrateAndSeedTwice(t *testing.T) {
 	wg.Wait()
 	before := count(t, url, "photos")
 	open(t, url)
-	for table, want := range map[string]int{"schema_migrations": 4, "seeds": 1, "trips": 3, "moments": 9, "photos": before} {
+	for table, want := range map[string]int{"schema_migrations": 6, "seeds": 1, "trips": 3, "moments": 9, "photos": before} {
 		if got := count(t, url, table); got != want {
 			t.Errorf("%s: %d rows, want %d", table, got, want)
 		}

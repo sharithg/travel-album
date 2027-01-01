@@ -48,3 +48,5 @@ h3 a { position: relative; z-index: 1; display: block; margin: -11px 0; padding:
 .empty .btn { margin-top: 16px; width: 100%; height: 52px; }
 .pending { margin: 10px 20px 0 62px; text-align: center; font-size: 15px; font-weight: 700; }
 .pending a { display: inline-block; padding: 12px 0; }
+.added { margin: 16px 20px 0; padding: 12px 14px; border-radius: 12px; background: var(--tip); font-weight: 600; line-height: 1.4; }
+.body > .review { margin: 16px 20px 0; }

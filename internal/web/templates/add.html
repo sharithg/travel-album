@@ -3,11 +3,16 @@
 <a class="up" href="{{.Trip.TimelineURL}}">{{template "icon-prev"}}{{.Trip.Name}}</a>
 <h1>Add photos</h1>
 {{with .Error}}<p class="notice" role="alert" tabindex="-1" autofocus>{{.}}</p>{{end}}
-{{if .Failed}}
+{{if or .Failed .Skipped}}
 <div class="notice" role="alert">
-<p>{{plural .Added "photo"}} added. {{plural (len .Failed) "file"}} could not be added:</p>
-<ul>{{range .Failed}}<li><strong>{{.Name}}</strong> {{.Error}}</li>{{end}}</ul>
-{{if .Added}}<a class="btn btn-primary" href="{{.ImportURL}}">Check sorted photos</a>{{end}}
+<p>{{plural .Added "photo"}} added.{{if .Improved}} {{.Improved}} replaced a poorer copy.{{end}}{{if .Failed}} {{plural (len .Failed) "file"}} could not be added:{{end}}</p>
+{{with .Failed}}<ul>{{range .}}<li><strong>{{.Name}}</strong> {{.Error}}</li>{{end}}</ul>{{end}}
+{{if .Skipped}}
+<p>{{plural (len .Skipped) "file"}} skipped:</p>
+<ul class="skipped">{{range .Skipped}}<li>{{with .Match}}<img src="{{.}}" alt="The photo it matched">{{end}}<span><strong>{{.Name}}</strong> {{.Why}}</span></li>{{end}}</ul>
+<a class="btn btn-outline" href="{{.Trip.DuplicatesURL}}">See them, or add anyway</a>
+{{end}}
+<a class="btn btn-primary" href="{{.ImportURL}}">Check sorted photos</a>
 </div>
 {{end}}
 <section class="card" aria-labelledby="device-h">
@@ -24,6 +29,8 @@
 <progress max="1" value="0" aria-label="Photos uploaded"></progress>
 </div>
 <div class="result" hidden>
+<ul class="skipped"></ul>
+<a class="btn btn-outline dupes" href="{{.Trip.DuplicatesURL}}">Review duplicates</a>
 <ul class="failed"></ul>
 <button type="button" class="btn btn-outline retry">Try those again</button>
 <a class="btn btn-primary see">Check sorted photos</a>

@@ -65,6 +65,7 @@ type Photo struct {
 	Lng            *float64
 	Day            string // DateLayout; "" = undated
 	MomentID       string // "" = not yet in a moment
+	DayChosen      bool   // the user set or removed the day
 }
 
 // Small is the picture to use on grids and small tiles.

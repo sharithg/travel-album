@@ -261,20 +261,6 @@ func (s *Store) StartDriveFile(ctx context.Context, tripID string, i DriveFileIn
 	return f, err
 }
 
-// SkipDriveFile records that a file is deliberately left out, and counts it.
-func (s *Store) SkipDriveFile(ctx context.Context, tripID, owner, driveID, reason string) error {
-	return s.write(ctx, func(tx pgx.Tx) error {
-		if err := leased(ctx, tx, `UPDATE drive_links
-			SET skips = jsonb_set(skips, ARRAY[$3], to_jsonb(coalesce((skips->>$3)::int, 0) + 1))
-			WHERE trip_id = $1 AND lease_owner = $2 RETURNING 1`, tripID, owner, reason); err != nil {
-			return err
-		}
-		_, err := tx.Exec(ctx, `UPDATE drive_files SET state = 'skipped', skip_reason = $3, error = '', updated_at = clock_timestamp()
-			WHERE trip_id = $1 AND drive_id = $2 AND state <> 'done'`, tripID, driveID, reason)
-		return err
-	})
-}
-
 // FailDriveFile records why a file could not be added and counts it in the run.
 func (s *Store) FailDriveFile(ctx context.Context, tripID, owner string, i DriveFileInfo, reason string) error {
 	return s.write(ctx, func(tx pgx.Tx) error {
@@ -304,35 +290,74 @@ func (s *Store) DriveFailures(ctx context.Context, tripID string, since time.Tim
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[DriveFailure])
 }
 
-// AddDrivePhoto adds one synced photo, sorted into the day it was taken,
-// without touching any other photo. The file is marked done in the same
-// transaction, so it is added once. It returns ErrLeaseLost if the run no longer
-// owns the trip.
-func (s *Store) AddDrivePhoto(ctx context.Context, tripID, owner, driveID string, p Photo) error {
-	if p.TakenAt != nil {
-		p.Day = p.TakenAt.Format(DateLayout)
-	}
-	return s.write(ctx, func(tx pgx.Tx) error {
+// AddDrivePhoto admits one synced photo. The file is marked done or skipped in
+// the same transaction, so it is dealt with once. With stored false, only a
+// photo that need not be stored is dealt with (see Precheck). It returns
+// ErrLeaseLost if the run no longer owns the trip.
+func (s *Store) AddDrivePhoto(ctx context.Context, tripID, owner, driveID string, in Incoming, stored bool) (out Admission, err error) {
+	in.Photo.sortByDate()
+	err = s.write(ctx, func(tx pgx.Tx) error {
 		// The trip row first, as Update does.
-		var id string
-		if err := tx.QueryRow(ctx, `SELECT id FROM trips WHERE id = $1 FOR UPDATE`, tripID).Scan(&id); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return ErrNotFound
-			}
+		if err := lockTrip(ctx, tx, tripID); err != nil {
 			return err
 		}
 		if err := leased(ctx, tx, `SELECT 1 FROM drive_links WHERE trip_id = $1 AND lease_owner = $2 FOR UPDATE`, tripID, owner); err != nil {
 			return err
 		}
-		tag, err := tx.Exec(ctx, `UPDATE drive_files SET state = 'done', photo_id = $3, error = '', updated_at = clock_timestamp()
-			WHERE trip_id = $1 AND drive_id = $2 AND state <> 'done'`, tripID, driveID, p.ID)
-		if err != nil || tag.RowsAffected() == 0 {
+		var state string
+		err := tx.QueryRow(ctx, `SELECT state, allow_duplicate FROM drive_files WHERE trip_id = $1 AND drive_id = $2 FOR UPDATE`,
+			tripID, driveID).Scan(&state, &in.Force)
+		if err != nil {
 			return err
 		}
-		if _, err := insertPhoto(ctx, tx, tripID, p); err != nil {
+		if state == "done" {
+			out = Admission{Result: Present}
+			return nil
+		}
+		if out, err = admit(ctx, tx, tripID, in, stored); err != nil || out.Result == proceed {
 			return err
 		}
-		_, err = tx.Exec(ctx, `UPDATE drive_links SET added = added + 1 WHERE trip_id = $1`, tripID)
+		state, reason, count := "done", "", ""
+		switch out.Result {
+		case Duplicate:
+			state, reason, count = "skipped", SkipDuplicate, SkipDuplicate
+		case Replaced:
+			count = SkipImproved
+		}
+		if _, err := tx.Exec(ctx, `UPDATE drive_files SET state = $3, skip_reason = $4, photo_id = $5, error = '', updated_at = clock_timestamp()
+			WHERE trip_id = $1 AND drive_id = $2`, tripID, driveID, state, reason, out.PhotoID); err != nil {
+			return err
+		}
+		if count == "" {
+			_, err = tx.Exec(ctx, `UPDATE drive_links SET added = added + 1 WHERE trip_id = $1`, tripID)
+		} else {
+			_, err = tx.Exec(ctx, `UPDATE drive_links SET skips = jsonb_set(skips, ARRAY[$2], to_jsonb(coalesce((skips->>$2)::int, 0) + 1))
+				WHERE trip_id = $1`, tripID, count)
+		}
+		return err
+	})
+	return out, err
+}
+
+// Counts of a run that are about duplicates, beside intake's reasons.
+const (
+	SkipDuplicate = "duplicate"
+	SkipImproved  = "improved" // replaced a poorer copy; counted, not left out
+)
+
+// AllowDriveFile asks for a file left out as a duplicate to be fetched and
+// added after all. The record of it goes; the permission stays.
+func (s *Store) AllowDriveFile(ctx context.Context, tripID, driveID, skipID string) error {
+	return s.write(ctx, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE drive_files SET state = 'pending', skip_reason = '', allow_duplicate = true, updated_at = clock_timestamp()
+			WHERE trip_id = $1 AND drive_id = $2 AND state <> 'done'`, tripID, driveID)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM photo_skips WHERE trip_id = $1 AND id = $2`, tripID, skipID)
 		return err
 	})
 }

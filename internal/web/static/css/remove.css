@@ -1,0 +1,28 @@
+.screen { position: relative; max-width: 430px; margin: 0 auto; padding: max(52px, calc(env(safe-area-inset-top) + 48px)) 20px max(28px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 18px; overflow-wrap: anywhere; }
+.up { position: absolute; left: 14px; top: max(4px, env(safe-area-inset-top)); display: inline-flex; align-items: center; gap: 4px; height: 44px; max-width: calc(100% - 28px); padding-right: 8px; overflow: hidden; white-space: nowrap; font-size: 15px; font-weight: 600; color: var(--muted); text-decoration: none; }
+h1 { font-size: 32px; line-height: 1.05; letter-spacing: -0.015em; }
+h2 { font-size: 22px; line-height: 1.15; }
+h3 { margin: 0; font-size: 16px; }
+.intro { margin-top: 10px; font-size: 16px; line-height: 1.4; color: var(--muted); }
+section { display: flex; flex-direction: column; gap: 12px; }
+.notice.bad { border: 2px solid var(--navy); }
+.pairs, .skips { display: flex; flex-direction: column; gap: 12px; }
+.pair { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 18px; background: var(--white); }
+.sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.side { display: flex; flex-direction: column; gap: 8px; margin: 0; min-width: 0; }
+.side img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 12px; background: var(--tile); }
+.side figcaption { display: flex; flex: 1; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.3; color: var(--muted); }
+.side figcaption strong { color: var(--navy); font-size: 15px; }
+.side .btn { height: 48px; padding: 0 8px; font-size: 15px; }
+.pair form .btn { width: 100%; height: 48px; font-size: 16px; }
+.what { display: flex; gap: 12px; align-items: flex-start; }
+.what > div { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.matched { flex-shrink: 0; }
+.matched img { width: 76px; height: 76px; object-fit: cover; border-radius: 10px; background: var(--tile); }
+.quiet { align-self: center; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--blue); font-size: 15px; font-weight: 700; }
+.pages { display: flex; gap: 10px; }
+.pages .btn { flex: 1; height: 52px; }
+.side.drop img { opacity: .55; }
+.side.keep img { outline: 4px solid var(--gold); outline-offset: -4px; }
+form { display: flex; flex-direction: column; gap: 10px; }
+form .btn { width: 100%; height: 52px; flex-shrink: 0; }

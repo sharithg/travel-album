@@ -2,7 +2,6 @@ package album
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"time"
 
@@ -13,27 +12,6 @@ import (
 func (s *Store) HasPhoto(ctx context.Context, tripID, id string) (has bool, err error) {
 	err = s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM photos WHERE trip_id = $1 AND id = $2)`, tripID, id).Scan(&has)
 	return has, err
-}
-
-// AddPhoto adds one photo, sorted into the day it was taken, without touching
-// any other. It reports false if the trip already holds it.
-func (s *Store) AddPhoto(ctx context.Context, tripID string, p Photo) (added bool, err error) {
-	if p.TakenAt != nil {
-		p.Day = p.TakenAt.Format(DateLayout)
-	}
-	err = s.write(ctx, func(tx pgx.Tx) error {
-		// The trip row is locked, as Update does.
-		var id string
-		if err := tx.QueryRow(ctx, `SELECT id FROM trips WHERE id = $1 FOR UPDATE`, tripID).Scan(&id); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return ErrNotFound
-			}
-			return err
-		}
-		added, err = insertPhoto(ctx, tx, tripID, p)
-		return err
-	})
-	return added, err
 }
 
 // insertPhoto writes a new photo after the others, adding its day if need be.

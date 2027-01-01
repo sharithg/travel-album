@@ -35,3 +35,6 @@
 {{if and .NeedsAgain (not .Unavailable)}}<div class="notice bad" role="alert"><p>Google Drive access has ended. It may have expired or been removed. Connect again to carry on syncing.</p><a class="btn btn-primary" href="{{.ConnectURL}}">Reconnect Google Drive</a></div>{{end}}
 {{if .APIOff}}<div class="notice bad" role="alert"><p>The Google Drive API is not enabled for your Google Cloud project. Enable it, wait a minute, then try again.</p><a class="btn btn-outline" href="{{.APIOff}}" target="_blank" rel="noopener noreferrer">Enable it in Google Cloud</a></div>{{end}}
 {{end}}
+
+{{/* A link to what waits on the duplicates page. */}}
+{{define "review"}}{{if or .Review.Pairs .Review.Skips}}<a class="review" href="{{.Trip.DuplicatesURL}}"><strong>Duplicates</strong><span>{{if .Review.Pairs}}{{plural .Review.Pairs "similar pair"}} to review{{end}}{{if and .Review.Pairs .Review.Skips}}, {{end}}{{if .Review.Skips}}{{plural .Review.Skips "file"}} not added as new{{end}}</span></a>{{end}}{{end}}

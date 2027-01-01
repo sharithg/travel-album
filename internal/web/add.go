@@ -29,7 +29,9 @@ type AddView struct {
 	MaxFile, MaxTotal int64
 	Error             string
 	Added             int // after a partly failed upload
+	Improved          int
 	Failed            []FailedFile
+	Skipped           []SkippedFile
 	ImportURL         string // the import screen, saying what was added
 }
 
@@ -43,9 +45,19 @@ type FailedFile struct {
 
 // added is the outcome of an upload, as JSON for the page's script.
 type added struct {
-	Added   int          `json:"added"`
-	Undated int          `json:"undated"`
-	Failed  []FailedFile `json:"failed"`
+	Added    int           `json:"added"`
+	Undated  int           `json:"undated"`
+	Improved int           `json:"improved"`
+	Skipped  []SkippedFile `json:"skipped"`
+	Failed   []FailedFile  `json:"failed"`
+}
+
+// SkippedFile is an upload left out because the trip has it.
+type SkippedFile struct {
+	Index int    `json:"index"` // in the posted files
+	Name  string `json:"name"`
+	Why   string `json:"why"`
+	Match string `json:"match"` // a small picture of what it matched
 }
 
 func (s *server) addView(t album.Trip) AddView {
@@ -61,8 +73,15 @@ func (s *server) addForm(w http.ResponseWriter, r *http.Request, t album.Trip) {
 }
 
 // importURL is the import screen, reporting an upload.
-func importURL(trip string, count, undated int) string {
-	return tripURL(trip) + "/import?" + url.Values{"added": {strconv.Itoa(count)}, "undated": {strconv.Itoa(undated)}}.Encode()
+func importURL(trip string, count, undated, skipped, improved int) string {
+	q := url.Values{"added": {strconv.Itoa(count)}, "undated": {strconv.Itoa(undated)}}
+	if skipped > 0 {
+		q.Set("skipped", strconv.Itoa(skipped))
+	}
+	if improved > 0 {
+		q.Set("improved", strconv.Itoa(improved))
+	}
+	return tripURL(trip) + "/import?" + q.Encode()
 }
 
 // addedNotice words what importURL carries; only numbers are taken from it.
@@ -79,14 +98,44 @@ func addedNotice(q url.Values) string {
 	case undated > 1:
 		out += " " + strconv.Itoa(undated) + " have no date: choose their days."
 	}
+	if more := duplicateNotice(q); more != "" {
+		out += " " + more
+	}
 	return out
+}
+
+// duplicateNotice words the counts of duplicates in an address.
+func duplicateNotice(q url.Values) string {
+	var out []string
+	switch n, _ := strconv.Atoi(q.Get("skipped")); {
+	case n == 1:
+		out = append(out, "1 was skipped as already here.")
+	case n > 1:
+		out = append(out, strconv.Itoa(n)+" were skipped as already here.")
+	}
+	switch n, _ := strconv.Atoi(q.Get("improved")); {
+	case n == 1:
+		out = append(out, "1 replaced a poorer copy.")
+	case n > 1:
+		out = append(out, strconv.Itoa(n)+" replaced poorer copies.")
+	}
+	return strings.Join(out, " ")
+}
+
+// Review is what waits on the duplicates page.
+type Review struct{ Pairs, Skips int }
+
+func (s *server) review(ctx context.Context, trip string) (r Review, err error) {
+	r.Pairs, r.Skips, err = s.store.ReviewCounts(ctx, trip)
+	return r, err
 }
 
 var uploadKey = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 // addPhotos adds uploaded files to a trip, one at a time, so that one bad file
 // or a lost connection leaves the others in place. The page's script sends a
-// "key" per file; sending a file again under the same key adds it once.
+// "key" per file; sending a file again under the same key adds it once. With
+// "anyway" set, a file is added even if the trip seems to have it.
 func (s *server) addPhotos(w http.ResponseWriter, r *http.Request, t album.Trip) {
 	asJSON := r.Header.Get("Accept") == "application/json"
 	refuse := func(status int, msg string) {
@@ -118,20 +167,36 @@ func (s *server) addPhotos(w http.ResponseWriter, r *http.Request, t album.Trip)
 		return
 	}
 	keys := r.PostForm["key"]
-	out := added{Failed: []FailedFile{}}
+	force := r.PostForm.Get("anyway") != ""
+	out := added{Failed: []FailedFile{}, Skipped: []SkippedFile{}}
 	for i, h := range files {
 		key := ""
 		if i < len(keys) && uploadKey.MatchString(keys[i]) {
 			key = keys[i]
 		}
-		p, reason, retry := s.addUpload(r.Context(), t.ID, key, h)
-		if reason != "" {
-			out.Failed = append(out.Failed, FailedFile{i, strings.ToValidUTF8(h.Filename, "?"), reason, retry})
-			continue
-		}
-		out.Added++
-		if p.ID != "" && p.TakenAt == nil {
-			out.Undated++
+		name := strings.ToValidUTF8(h.Filename, "?")
+		p, done, reason, retry := s.addUpload(r.Context(), t.ID, key, h, force)
+		switch {
+		case reason != "":
+			out.Failed = append(out.Failed, FailedFile{i, name, reason, retry})
+		case done.Result == album.Duplicate:
+			skip := SkippedFile{Index: i, Name: name, Why: "The same picture is already here"}
+			if done.Kind == album.KindExact {
+				skip.Why = "The same file is already here"
+			}
+			if now, err := s.store.Trip(r.Context(), t.ID); err == nil {
+				if m := now.Photo(done.PhotoID); m != nil {
+					skip.Match = m.Small()
+				}
+			}
+			out.Skipped = append(out.Skipped, skip)
+		case done.Result == album.Replaced:
+			out.Improved++
+		default:
+			out.Added++
+			if p.ID != "" && p.TakenAt == nil {
+				out.Undated++
+			}
 		}
 	}
 	if asJSON {
@@ -139,12 +204,13 @@ func (s *server) addPhotos(w http.ResponseWriter, r *http.Request, t album.Trip)
 		json.NewEncoder(w).Encode(out)
 		return
 	}
-	if len(out.Failed) == 0 {
-		redirect(w, r, importURL(t.ID, out.Added, out.Undated))
+	see := importURL(t.ID, out.Added, out.Undated, len(out.Skipped), out.Improved)
+	if len(out.Failed) == 0 && len(out.Skipped) == 0 {
+		redirect(w, r, see)
 		return
 	}
 	v := s.addView(t)
-	v.Added, v.Failed, v.ImportURL = out.Added, out.Failed, importURL(t.ID, out.Added, out.Undated)
+	v.Added, v.Improved, v.Failed, v.Skipped, v.ImportURL = out.Added, out.Improved, out.Failed, out.Skipped, see
 	s.render(w, http.StatusOK, "add", v)
 }
 
@@ -157,52 +223,55 @@ func keyed(trip, key, kind string) string {
 	return hex.EncodeToString(sum[:16])
 }
 
-// addUpload adds one file. reason is "" on success; p is empty if the file had
-// been added before.
-func (s *server) addUpload(ctx context.Context, trip, key string, h *multipart.FileHeader) (p album.Photo, reason string, retry bool) {
+// addUpload adds one file. reason is "" unless it failed; p is empty if the
+// file had been added before.
+func (s *server) addUpload(ctx context.Context, trip, key string, h *multipart.FileHeader, force bool) (p album.Photo, done album.Admission, reason string, retry bool) {
 	const again = "It could not be saved; try again"
 	id := keyed(trip, key, "photo")
 	if id != "" {
 		switch has, err := s.store.HasPhoto(ctx, trip, id); {
 		case err != nil:
 			log.Print(err)
-			return p, again, true
+			return p, done, again, true
 		case has:
-			return p, "", false
+			return p, done, "", false
 		}
 	}
 	if h.Size > maxFile {
-		return p, "Larger than 25 MB", false
+		return p, done, "Larger than 25 MB", false
 	}
 	f, err := h.Open()
 	if err != nil {
 		log.Print(err)
-		return p, again, true
+		return p, done, again, true
 	}
 	defer f.Close()
 	data, err := io.ReadAll(f)
 	if err != nil {
 		log.Print(err)
-		return p, again, true
+		return p, done, again, true
 	}
-	p, out, err := intake.Add(ctx, s.blobs, intake.Image{Data: data, ID: id, Object: id, Thumb: keyed(trip, key, "thumb")},
-		func(ctx context.Context, p album.Photo) (intake.Outcome, error) {
-			_, err := s.store.AddPhoto(ctx, trip, p)
-			return intake.Outcome{}, err
-		})
+	in := intake.Image{Data: data, ID: id, Object: id, Thumb: keyed(trip, key, "thumb"), Name: h.Filename, Force: force}
+	p, done, err = intake.Add(ctx, s.blobs, in, func(ctx context.Context, a album.Incoming, stored bool) (album.Admission, error) {
+		if !stored {
+			return s.store.Precheck(ctx, trip, a)
+		}
+		return s.store.Admit(ctx, trip, a)
+	})
 	switch {
 	case errors.Is(err, intake.ErrNotImage):
-		return p, "Not a JPEG, PNG, WebP or GIF picture", false
+		return p, done, "Not a JPEG, PNG, WebP or GIF picture", false
 	case err != nil:
 		log.Print("add photo: ", err)
 		// With a key the same names are used next time, so nothing is left over.
 		if id == "" {
 			s.discardPhotos(ctx, []album.Photo{p}, err)
 		}
-		return p, again, true
-	case !out.Added():
-		s.removePhotos(ctx, []album.Photo{p})
-		return p, out.Skip, false
+		return p, done, again, true
 	}
-	return p, "", false
+	// A skipped copy, or the one a better copy replaced.
+	if done.Result != album.Added {
+		intake.Remove(ctx, s.store, s.blobs, append(done.Old, p.URL, p.Thumb)...)
+	}
+	return p, done, "", false
 }

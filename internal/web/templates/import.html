@@ -7,6 +7,8 @@
 <p class="intro">{{if .Days}}{{.Intro}}{{else if .Undated}}None of these photos says when it was taken. Choose a date for them to start the timeline.{{else}}{{.Trip.Name}} has no photos to sort. You can still write down a moment.{{end}}</p>
 </div>
 
+{{template "review" .}}
+
 {{if .Undated}}
 <section class="undated" aria-labelledby="undated-h">
 <h2 id="undated-h">{{.UndatedHeading}}</h2>

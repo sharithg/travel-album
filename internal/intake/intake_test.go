@@ -68,16 +68,22 @@ func TestShrinkTurnsUpright(t *testing.T) {
 func TestAdd(t *testing.T) {
 	blobs := &blobtest.Memory{}
 	ctx := context.Background()
-	added := func(context.Context, album.Photo) (Outcome, error) { return Outcome{}, nil }
+	added := func(_ context.Context, _ album.Incoming, stored bool) (album.Admission, error) {
+		if !stored {
+			return album.Admission{}, nil
+		}
+		return album.Admission{Result: album.Added}, nil
+	}
 	p, out, err := Add(ctx, blobs, Image{Data: turned(1000, 800, 1)}, added)
-	if err != nil || !out.Added() || p.URL == "" || p.Thumb == "" || blobs.Len() != 2 {
+	if err != nil || out.Result != album.Added || p.URL == "" || p.Thumb == "" || blobs.Len() != 2 {
 		t.Fatal(p, out, err)
 	}
-	_, out, err = Add(ctx, blobs, Image{Data: turned(100, 80, 1)}, func(context.Context, album.Photo) (Outcome, error) {
-		return Outcome{Skip: "duplicate"}, nil
+	// A photo the trip has is never stored.
+	_, out, err = Add(ctx, blobs, Image{Data: turned(1000, 800, 1)}, func(context.Context, album.Incoming, bool) (album.Admission, error) {
+		return album.Admission{Result: album.Duplicate}, nil
 	})
-	if err != nil || out.Added() || out.Skip != "duplicate" {
-		t.Fatal(out, err)
+	if err != nil || out.Result != album.Duplicate || blobs.Len() != 2 {
+		t.Fatal(out, err, blobs.Len())
 	}
 	if _, _, err := Add(ctx, blobs, Image{Data: []byte("<html>")}, added); !errors.Is(err, ErrNotImage) {
 		t.Fatal(err)

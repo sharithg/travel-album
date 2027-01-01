@@ -150,6 +150,14 @@ func (s *Store) Trip(ctx context.Context, id string) (t Trip, err error) {
 
 // Create stores a new trip, assigning its ID and accent.
 func (s *Store) Create(ctx context.Context, t Trip) (Trip, error) {
+	t, _, err := s.CreateAdmit(ctx, t, nil)
+	return t, err
+}
+
+// CreateAdmit is Create with photos arriving in the same change, each sorted
+// into the day it was taken.
+func (s *Store) CreateAdmit(ctx context.Context, t Trip, in []Incoming) (Trip, []Admission, error) {
+	var out []Admission
 	err := s.write(ctx, func(tx pgx.Tx) error {
 		// Serialise creation so two trips cannot pick the same ID.
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, int64(setupLock)); err != nil {
@@ -178,12 +186,24 @@ func (s *Store) Create(ctx context.Context, t Trip) (Trip, error) {
 		if t.Theme == (Theme{}) {
 			t.Theme = DefaultTheme
 		}
-		return saveTrip(ctx, tx, t)
+		if err := saveTrip(ctx, tx, t); err != nil {
+			return err
+		}
+		out = out[:0]
+		for _, i := range in {
+			i.Photo.sortByDate()
+			a, err := admit(ctx, tx, t.ID, i, true)
+			if err != nil {
+				return err
+			}
+			out = append(out, a)
+		}
+		return nil
 	})
 	if err != nil {
-		return Trip{}, err
+		return Trip{}, nil, err
 	}
-	return t, nil
+	return t, out, nil
 }
 
 // Update loads a trip, applies fn and saves the result, all in one transaction.
@@ -273,12 +293,12 @@ func loadTrip(ctx context.Context, tx pgx.Tx, id string) (Trip, error) {
 	}
 
 	var p Photo
-	rows, err = tx.Query(ctx, `SELECT id, url, thumb_url, alt, object_position, taken_at, lat, lng, coalesce(day::text, ''), coalesce(moment_id, '')
+	rows, err = tx.Query(ctx, `SELECT id, url, thumb_url, alt, object_position, taken_at, lat, lng, coalesce(day::text, ''), coalesce(moment_id, ''), day_chosen
 		FROM photos WHERE trip_id = $1 ORDER BY position`, id)
 	if err != nil {
 		return Trip{}, err
 	}
-	_, err = pgx.ForEachRow(rows, []any{&p.ID, &p.URL, &p.Thumb, &p.Alt, &p.ObjectPosition, &p.TakenAt, &p.Lat, &p.Lng, &p.Day, &p.MomentID}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&p.ID, &p.URL, &p.Thumb, &p.Alt, &p.ObjectPosition, &p.TakenAt, &p.Lat, &p.Lng, &p.Day, &p.MomentID, &p.DayChosen}, func() error {
 		c := p
 		c.TakenAt, c.Lat, c.Lng = copyOf(p.TakenAt), copyOf(p.Lat), copyOf(p.Lng)
 		t.Photos = append(t.Photos, c)
@@ -361,12 +381,12 @@ func saveTrip(ctx context.Context, tx pgx.Tx, t Trip) error {
 	photoIDs := []string{}
 	for i, p := range t.Photos {
 		photoIDs = append(photoIDs, p.ID)
-		b.Queue(`INSERT INTO photos (trip_id, id, position, url, alt, object_position, taken_at, lat, lng, day, moment_id, thumb_url)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULLIF($10::text, '')::date, NULLIF($11::text, ''), $12)
-			ON CONFLICT (trip_id, id) DO UPDATE SET (position, url, alt, object_position, taken_at, lat, lng, day, moment_id, thumb_url)
+		b.Queue(`INSERT INTO photos (trip_id, id, position, url, alt, object_position, taken_at, lat, lng, day, moment_id, thumb_url, day_chosen)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULLIF($10::text, '')::date, NULLIF($11::text, ''), $12, $13)
+			ON CONFLICT (trip_id, id) DO UPDATE SET (position, url, alt, object_position, taken_at, lat, lng, day, moment_id, thumb_url, day_chosen)
 			= (EXCLUDED.position, EXCLUDED.url, EXCLUDED.alt, EXCLUDED.object_position, EXCLUDED.taken_at, EXCLUDED.lat,
-				EXCLUDED.lng, EXCLUDED.day, EXCLUDED.moment_id, EXCLUDED.thumb_url)`,
-			t.ID, p.ID, i, p.URL, p.Alt, p.ObjectPosition, p.TakenAt, p.Lat, p.Lng, p.Day, p.MomentID, p.Thumb)
+				EXCLUDED.lng, EXCLUDED.day, EXCLUDED.moment_id, EXCLUDED.thumb_url, EXCLUDED.day_chosen)`,
+			t.ID, p.ID, i, p.URL, p.Alt, p.ObjectPosition, p.TakenAt, p.Lat, p.Lng, p.Day, p.MomentID, p.Thumb, p.DayChosen)
 	}
 
 	b.Queue(`DELETE FROM photos WHERE trip_id = $1 AND id <> ALL($2)`, t.ID, photoIDs)

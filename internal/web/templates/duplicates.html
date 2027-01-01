@@ -1,0 +1,78 @@
+{{define "content"}}
+<main class="screen">
+<a class="up" href="{{.Trip.TimelineURL}}">{{template "icon-prev"}}{{.Trip.Name}}</a>
+<div>
+<h1>Duplicates</h1>
+<p class="intro">Nothing here is removed unless you choose to.</p>
+</div>
+{{with .Notice}}<p class="notice{{if $.Problem}} bad{{end}}" role="{{if $.Problem}}alert{{else}}status{{end}}">{{.}}</p>{{end}}
+{{if not (or .Pairs .Skips)}}<section class="card"><h2>Nothing to review</h2><p class="small">Look-alike photos and skipped files show up here.</p><a class="btn btn-primary" href="{{.Trip.ImportURL}}">Check sorted photos</a></section>{{end}}
+
+{{if .Pairs}}
+<section aria-labelledby="pairs-h">
+<h2 id="pairs-h">{{plural .PairCount "similar pair"}}</h2>
+<ul class="pairs">
+{{range .Pairs}}
+<li class="pair" aria-label="Pair {{.N}}">
+<div class="sides">
+{{template "side" .A}}
+{{template "side" .B}}
+</div>
+<form method="post" action="{{$.KeepBothURL}}">
+<input type="hidden" name="a" value="{{.A.ID}}"><input type="hidden" name="b" value="{{.B.ID}}">
+<button class="btn btn-outline">Keep both<span class="sr-only"> photos of pair {{.N}}</span></button>
+</form>
+</li>
+{{end}}
+</ul>
+{{if or .PrevPairs .NextPairs}}<nav class="pages" aria-label="Pages of pairs">{{with .PrevPairs}}<a class="btn btn-outline" href="{{.}}">Previous</a>{{end}}{{with .NextPairs}}<a class="btn btn-outline" href="{{.}}">Next</a>{{end}}</nav>{{end}}
+</section>
+{{end}}
+
+{{if .Skips}}
+<section aria-labelledby="skips-h">
+<h2 id="skips-h">{{plural .SkipCount "file"}} not added as new</h2>
+<ul class="skips">
+{{range .Skips}}
+<li class="card">
+<div class="what">
+{{with .Match}}<a href="{{.URL}}" class="matched"><img src="{{.Thumb}}" alt="{{.Alt}}" loading="lazy"></a>{{end}}
+<div>
+<h3>{{.Name}}</h3>
+<p class="small">{{.Reason}}</p>
+<p class="small">{{if .Drive}}From Google Drive{{else}}Upload{{end}}: {{.Detail}}</p>
+{{if not .Match}}<p class="small">The photo it matched has since been removed.</p>{{else if .Replaced}}{{with .Match.In}}<p class="small">In “{{.}}”</p>{{end}}{{else}}{{with .Match}}<p class="small">Matched: {{.Dimensions}}, {{.Size}}, {{.Date}}{{with .In}}, in “{{.}}”{{end}}</p>{{end}}{{end}}
+</div>
+</div>
+{{if .AddURL}}
+<form method="post" action="{{.AddURL}}"{{if not .Drive}} enctype="multipart/form-data"{{end}}>
+{{if not .Drive}}<label class="field-label" for="f-{{.ID}}">To add it, choose {{.Name}} again</label>
+<input id="f-{{.ID}}" type="file" name="photo" accept="{{$.Accept}}" required>{{end}}
+<button class="btn btn-outline">Add anyway<span class="sr-only">: {{.Name}}</span></button>
+</form>
+{{end}}
+{{with .Note}}<p class="small">{{.}}</p>{{end}}
+<form method="post" action="{{$.DismissURL}}"><input type="hidden" name="id" value="{{.ID}}"><button class="quiet">OK, clear<span class="sr-only"> {{.Name}}</span></button></form>
+</li>
+{{end}}
+</ul>
+{{if or .PrevSkips .NextSkips}}<nav class="pages" aria-label="Pages of files">{{with .PrevSkips}}<a class="btn btn-outline" href="{{.}}">Previous</a>{{end}}{{with .NextSkips}}<a class="btn btn-outline" href="{{.}}">Next</a>{{end}}</nav>{{end}}
+<form method="post" action="{{.DismissURL}}"><button class="quiet">Clear the whole list</button></form>
+</section>
+{{end}}
+</main>
+{{end}}
+
+{{define "side"}}
+<figure class="side">
+<a href="{{.URL}}"><img src="{{.Thumb}}" alt="{{.Alt}}" loading="lazy"></a>
+<figcaption>
+<strong>{{.Dimensions}}</strong>
+<span>{{.Size}}</span>
+<span>{{.Date}}</span>
+<span>{{.Source}}</span>
+{{with .In}}<span>In “{{.}}”</span>{{end}}
+</figcaption>
+<a class="btn btn-primary" href="{{.KeepURL}}">Keep this one<span class="sr-only">: {{.Alt}}</span></a>
+</figure>
+{{end}}

@@ -91,9 +91,10 @@ func sniff(h *multipart.FileHeader) error {
 	return nil
 }
 
-// savePhotos validates every file before writing any, then adds them one at a
-// time. On error nothing is left behind. The caller records the returned photos.
-func (s *server) savePhotos(ctx context.Context, files []*multipart.FileHeader) (photos []album.Photo, err error) {
+// savePhotos validates every file before writing any, then stores them one at a
+// time. The caller records them in one change, with the photos it returns; on
+// error nothing is left behind.
+func (s *server) savePhotos(ctx context.Context, files []*multipart.FileHeader, momentID string) (arriving []album.Incoming, err error) {
 	if len(files) > maxFiles {
 		return nil, badRequest("too many files at once")
 	}
@@ -106,34 +107,67 @@ func (s *server) savePhotos(ctx context.Context, files []*multipart.FileHeader) 
 		}
 	}
 	for _, h := range files {
-		p, out, err := s.savePhoto(ctx, h)
-		switch {
-		case err != nil:
-			s.removePhotos(ctx, append(photos, p))
+		p, in, err := s.savePhoto(ctx, h, momentID)
+		if err != nil {
+			s.removePhotos(ctx, append(urls(arriving), p))
 			return nil, fmt.Errorf("store upload: %w", err)
-		case !out.Added():
-			s.removePhotos(ctx, []album.Photo{p})
-		default:
-			photos = append(photos, p)
 		}
+		arriving = append(arriving, in)
 	}
-	return photos, nil
+	return arriving, nil
 }
 
-// savePhoto stores one upload. Its row is written with the rest of the form.
-func (s *server) savePhoto(ctx context.Context, h *multipart.FileHeader) (album.Photo, intake.Outcome, error) {
+// savePhoto stores one upload. Its row is written with the rest of the form,
+// which also decides whether the trip has it already.
+func (s *server) savePhoto(ctx context.Context, h *multipart.FileHeader, momentID string) (p album.Photo, in album.Incoming, err error) {
 	f, err := h.Open()
 	if err != nil {
-		return album.Photo{}, intake.Outcome{}, err
+		return p, in, err
 	}
 	defer f.Close()
 	data, err := io.ReadAll(f)
 	if err != nil {
-		return album.Photo{}, intake.Outcome{}, err
+		return p, in, err
 	}
-	return intake.Add(ctx, s.blobs, intake.Image{Data: data}, func(context.Context, album.Photo) (intake.Outcome, error) {
-		return intake.Outcome{}, nil
-	})
+	p, _, err = intake.Add(ctx, s.blobs, intake.Image{Data: data, Name: h.Filename, MomentID: momentID},
+		func(_ context.Context, a album.Incoming, stored bool) (album.Admission, error) {
+			if !stored {
+				return album.Admission{}, nil
+			}
+			in = a
+			return album.Admission{Result: album.Added}, nil
+		})
+	return p, in, err
+}
+
+func urls(arriving []album.Incoming) (out []album.Photo) {
+	for _, in := range arriving {
+		out = append(out, in.Photo)
+	}
+	return out
+}
+
+// tidy removes what an upload left unused: skipped copies and replaced ones.
+func (s *server) tidy(ctx context.Context, arriving []album.Incoming, done []album.Admission) (added, undated, skipped, improved int) {
+	var spare []string
+	for i, a := range done {
+		p := arriving[i].Photo
+		spare = append(append(spare, a.Old...), p.URL, p.Thumb)
+		switch a.Result {
+		case album.Duplicate:
+			skipped++
+		case album.Replaced:
+			improved++
+		default:
+			added++
+			if p.TakenAt == nil {
+				undated++
+			}
+		}
+	}
+	// Only what no row refers to goes.
+	intake.Remove(ctx, s.store, s.blobs, spare...)
+	return added, undated, skipped, improved
 }
 
 // removePhotos deletes the objects of photos that no row refers to. It carries

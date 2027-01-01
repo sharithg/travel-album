@@ -47,7 +47,7 @@ func links(t album.Trip) TripLinks {
 	u := tripURL(t.ID)
 	return TripLinks{
 		ID: t.ID, Name: t.Name, DateRange: t.DateRange(), Accent: t.Accent,
-		TripsURL: "/", ImportURL: u + "/import", TimelineURL: u, PlacesURL: u + "/places",
+		TripsURL: "/", ImportURL: u + "/import", DuplicatesURL: u + "/duplicates", TimelineURL: u, PlacesURL: u + "/places",
 		OpenURL: u + "/open", ShowURL: u + "/show", PlayURL: u + "/play", AddMomentURL: u + "/moments/new",
 		ThemeURL: u + "/theme", DriveURL: u + "/drive", AddPhotosURL: u + "/add",
 	}
@@ -107,7 +107,7 @@ func (s *server) createTrip(w http.ResponseWriter, r *http.Request) {
 		s.render(w, http.StatusBadRequest, "newtrip", s.newTripView(name, "Give the trip a name of up to 80 characters."))
 		return
 	}
-	photos, err := s.savePhotos(r.Context(), formFiles(r, "photos"))
+	arriving, err := s.savePhotos(r.Context(), formFiles(r, "photos"), "")
 	if bad, ok := err.(badRequest); ok {
 		s.render(w, http.StatusBadRequest, "newtrip", s.newTripView(name, bad.Error()))
 		return
@@ -116,17 +116,19 @@ func (s *server) createTrip(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t := album.Trip{Name: name, SortDate: time.Now().Format(album.DateLayout)}
-	for _, p := range photos {
-		t.AddPhoto(p)
-	}
-	t, err = s.store.Create(r.Context(), t)
+	t, done, err := s.store.CreateAdmit(r.Context(), t, arriving)
 	if err != nil {
-		s.discardPhotos(r.Context(), photos, err)
+		s.discardPhotos(r.Context(), urls(arriving), err)
 		s.fail(w, err)
 		return
 	}
+	count, undated, skipped, improved := s.tidy(r.Context(), arriving, done)
 	if r.PostFormValue("next") == "drive" {
 		redirect(w, r, foldersURL(t.ID))
+		return
+	}
+	if skipped+improved > 0 {
+		redirect(w, r, importURL(t.ID, count, undated, skipped, improved))
 		return
 	}
 	redirect(w, r, tripURL(t.ID)+"/import")
@@ -144,6 +146,11 @@ func (s *server) importPage(w http.ResponseWriter, r *http.Request, t album.Trip
 		AssignURL: u + "/import/assign", BuildURL: u + "/build",
 	}
 	v.Notice = addedNotice(r.URL.Query())
+	var err error
+	if v.Review, err = s.review(r.Context(), t.ID); err != nil {
+		s.fail(w, err)
+		return
+	}
 	byDay := photosByDay(t)
 	for _, p := range byDay[""] {
 		v.Undated = append(v.Undated, importPhoto(p))
@@ -288,6 +295,12 @@ func (s *server) timeline(w http.ResponseWriter, r *http.Request, t album.Trip) 
 		}
 	}
 	v.Empty = len(v.Days) == 0
+	v.Notice = duplicateNotice(r.URL.Query())
+	var err error
+	if v.Review, err = s.review(r.Context(), t.ID); err != nil {
+		s.fail(w, err)
+		return
+	}
 	s.render(w, http.StatusOK, "timeline", v)
 }
 
@@ -532,7 +545,11 @@ func (s *server) writeMoment(w http.ResponseWriter, r *http.Request, t album.Tri
 		invalid(msg)
 		return
 	}
-	photos, err := s.savePhotos(r.Context(), formFiles(r, "photos"))
+	id := album.NewID()
+	if old != nil {
+		id = old.ID
+	}
+	arriving, err := s.savePhotos(r.Context(), formFiles(r, "photos"), id)
 	if bad, ok := err.(badRequest); ok {
 		invalid(bad.Error())
 		return
@@ -540,12 +557,8 @@ func (s *server) writeMoment(w http.ResponseWriter, r *http.Request, t album.Tri
 		s.fail(w, err)
 		return
 	}
-	id := album.NewID()
-	if old != nil {
-		id = old.ID
-	}
 	cover := r.PostForm.Get("cover")
-	err = s.store.Update(r.Context(), t.ID, func(t *album.Trip) error {
+	done, err := s.store.UpdateAdmit(r.Context(), t.ID, arriving, func(t *album.Trip, done []album.Admission) error {
 		m := t.Moment(id)
 		if m == nil {
 			if old != nil {
@@ -562,9 +575,12 @@ func (s *server) writeMoment(w http.ResponseWriter, r *http.Request, t album.Tri
 		oldAlt := m.Alt
 		apply(m, f)
 		t.EnsureDay(f.Day)
-		for _, p := range photos {
-			p.Day, p.MomentID = f.Day, id
-			t.Photos = append(t.Photos, p)
+		// New photos join the moment. So does one the trip already had that
+		// was in no moment; one in another moment stays there.
+		for _, a := range done {
+			if p := t.Photo(a.PhotoID); p != nil && p.MomentID == "" {
+				p.Day, p.MomentID = f.Day, id
+			}
 		}
 		for i := range t.Photos {
 			if p := &t.Photos[i]; p.MomentID == id {
@@ -584,8 +600,13 @@ func (s *server) writeMoment(w http.ResponseWriter, r *http.Request, t album.Tri
 		return nil
 	})
 	if err != nil {
-		s.discardPhotos(r.Context(), photos, err)
+		s.discardPhotos(r.Context(), urls(arriving), err)
 		s.fail(w, err)
+		return
+	}
+	_, _, skipped, improved := s.tidy(r.Context(), arriving, done)
+	if skipped+improved > 0 {
+		redirect(w, r, tripURL(t.ID)+"?"+url.Values{"skipped": {strconv.Itoa(skipped)}, "improved": {strconv.Itoa(improved)}}.Encode())
 		return
 	}
 	redirect(w, r, tripURL(t.ID))

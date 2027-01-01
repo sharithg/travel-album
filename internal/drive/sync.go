@@ -15,6 +15,7 @@ import (
 
 	"travel-album/internal/album"
 	"travel-album/internal/intake"
+	"travel-album/internal/match"
 )
 
 // maxFile is the largest picture fetched.
@@ -274,12 +275,9 @@ func (s *Service) sync(ctx context.Context, link album.DriveLink, owner string) 
 		}
 		wg.Go(func() {
 			defer func() { <-slots }()
-			out, err := s.add(ctx, link.TripID, owner, f)
-			switch {
-			case err != nil && !fatal(ctx, err):
+			err := s.add(ctx, link.TripID, owner, f)
+			if err != nil && !fatal(ctx, err) {
 				err = s.store.FailDriveFile(ctx, link.TripID, owner, f.DriveFileInfo, Explain(err))
-			case err == nil && !out.Added():
-				err = s.store.SkipDriveFile(ctx, link.TripID, owner, f.DriveID, out.Skip)
 			}
 			if err != nil {
 				cancel(err)
@@ -293,33 +291,54 @@ func (s *Service) sync(ctx context.Context, link album.DriveLink, owner string) 
 var errNoPreview = errors.New("Drive has no picture of it yet; it will be tried again")
 
 // add copies one photo into the trip.
-func (s *Service) add(ctx context.Context, tripID, owner string, f found) (out intake.Outcome, err error) {
+func (s *Service) add(ctx context.Context, tripID, owner string, f found) error {
 	rec, err := s.store.StartDriveFile(ctx, tripID, f.DriveFileInfo)
 	if err != nil || rec.Done {
-		return out, err
+		return err
 	}
 	// Asked for now, as thumbnail links expire.
 	meta, err := s.file(ctx, f.DriveID, f.key)
 	if err != nil || meta.Trashed {
-		return out, err
+		return err
 	}
 	meta.ResourceKey = cmp.Or(meta.ResourceKey, f.key)
+	// A file the trip has already, byte for byte, need not be fetched.
+	if meta.MD5 != "" {
+		known := album.Incoming{
+			Photo: album.Photo{ID: album.NewID(), TakenAt: takenAt(meta.Image.Time), Lat: meta.Image.Location.Lat, Lng: meta.Image.Location.Lng},
+			Print: match.Print{MD5: meta.MD5, SrcWidth: meta.Image.Width, SrcHeight: meta.Image.Height, SrcBytes: meta.Size, SrcFormat: format(meta.MimeType)},
+			Name:  f.Name, Source: album.SourceDrive, DriveID: f.DriveID,
+		}
+		if _, _, ok := album.Position(known.Photo.Lat, known.Photo.Lng); !ok {
+			known.Photo.Lat, known.Photo.Lng = nil, nil
+		}
+		out, err := s.store.AddDrivePhoto(ctx, tripID, owner, f.DriveID, known, false)
+		if err != nil || out.Result != "" {
+			return err
+		}
+	}
 	data, err := s.picture(ctx, meta)
 	if err != nil {
-		return out, err
+		return err
 	}
 	in := intake.Image{
 		Data: data, TakenAt: takenAt(meta.Image.Time),
 		Lat: meta.Image.Location.Lat, Lng: meta.Image.Location.Lng,
 		Object: rec.ObjectBase, Thumb: rec.ThumbBase,
+		Name: f.Name, DriveID: f.DriveID, MD5: meta.MD5,
+		SrcWidth: meta.Image.Width, SrcHeight: meta.Image.Height, SrcBytes: meta.Size, Format: format(meta.MimeType),
 	}
 	if meta.Thumbnail != "" {
 		in.Small = func(ctx context.Context) ([]byte, error) { return s.thumbnail(ctx, meta, intake.SmallSize) }
 	}
-	_, out, err = intake.Add(ctx, s.blobs, in, func(ctx context.Context, p album.Photo) (intake.Outcome, error) {
-		return intake.Outcome{}, s.store.AddDrivePhoto(ctx, tripID, owner, f.DriveID, p)
+	p, out, err := intake.Add(ctx, s.blobs, in, func(ctx context.Context, a album.Incoming, stored bool) (album.Admission, error) {
+		return s.store.AddDrivePhoto(ctx, tripID, owner, f.DriveID, a, stored)
 	})
-	return out, err
+	if err == nil && out.Result != album.Added {
+		// A skipped copy, or the one a better copy replaced.
+		intake.Remove(ctx, s.store, s.blobs, append(out.Old, p.URL, p.Thumb)...)
+	}
+	return err
 }
 
 var sizeSuffix = regexp.MustCompile(`=s\d+(-c)?$`)
@@ -381,6 +400,9 @@ func (s *Service) picture(ctx context.Context, f File) ([]byte, error) {
 	}
 	return b, nil
 }
+
+// format names a picture's format as image.Decode does.
+func format(mimeType string) string { return strings.TrimPrefix(mimeType, "image/") }
 
 // takenAt reads a camera time as local time, as the EXIF reader does.
 func takenAt(s string) *time.Time {

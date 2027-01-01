@@ -128,7 +128,9 @@ func skippedText(skips map[string]int) string {
 	slices.Sort(reasons)
 	for _, reason := range reasons {
 		switch n := skips[reason]; {
-		case n == 0:
+		case n == 0, reason == album.SkipImproved: // replaced, not left out
+		case reason == album.SkipDuplicate:
+			out = append(out, plural(n, "duplicate"))
 		case reason == intake.SkipVideo:
 			out = append(out, plural(n, "video"))
 		case reason == intake.SkipNotPhoto:
@@ -322,6 +324,7 @@ type DriveTripView struct {
 	Drive                                  DriveState
 	Linked                                 bool
 	Folder                                 string
+	Review                                 Review
 	FolderLink                             string // the folder in Drive
 	Sync                                   SyncStatus
 	Error                                  string
@@ -352,6 +355,10 @@ func (s *server) driveTrip(w http.ResponseWriter, r *http.Request, t album.Trip)
 		return
 	}
 	v.Linked, v.Folder, v.Sync = true, l.FolderName, syncStatus(l, d)
+	if v.Review, err = s.review(r.Context(), t.ID); err != nil {
+		s.fail(w, err)
+		return
+	}
 	v.FolderLink = "https://drive.google.com/drive/folders/" + url.PathEscape(l.FolderID)
 	// A problem with the connection has its own notice.
 	if l.Status == "error" && d.APIOff == "" && !d.NeedsAgain {

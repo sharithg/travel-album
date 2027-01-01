@@ -29,7 +29,7 @@ func (t *Trip) MovePhoto(id, day string) bool {
 		return true
 	}
 	old := p.MomentID
-	p.Day, p.MomentID = day, ""
+	p.Day, p.MomentID, p.DayChosen = day, "", true
 	t.EnsureDay(day)
 	t.tidyMoment(old)
 	return true

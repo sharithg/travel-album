@@ -18,3 +18,10 @@ progress { width: 100%; height: 12px; border: 0; border-radius: 6px; overflow: h
 progress::-webkit-progress-bar { background: var(--tile); }
 progress::-webkit-progress-value { background: var(--gold); }
 progress::-moz-progress-bar { background: var(--gold); }
+.skipped { display: flex; flex-direction: column; gap: 10px; font-size: 15px; font-weight: 400; }
+.skipped li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.skipped img { width: 52px; height: 52px; flex-shrink: 0; object-fit: cover; border-radius: 8px; }
+.skipped span { flex: 1 1 150px; min-width: 0; }
+.skipped strong { display: block; }
+.skipped .anyway { min-height: 44px; padding: 0 16px; border: 2px solid var(--navy); border-radius: 22px; background: var(--white); font-size: 15px; font-weight: 700; }
+.result > .btn { height: 52px; flex-shrink: 0; }

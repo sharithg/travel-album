@@ -30,6 +30,7 @@ type TripLinks struct {
 	ThemeURL                    string
 	DriveURL                    string
 	AddPhotosURL                string
+	DuplicatesURL               string
 }
 
 // Option is a select option, radio or toggle button.
@@ -112,6 +113,7 @@ type ImportView struct {
 	Undated        []ImportPhoto
 	UndatedURL     string // set when there are too many to move on this page
 	Notice         string // what was just added
+	Review         Review
 	Days           []ImportDay
 	DayOptions     []Option // existing days: Value date, Label "Tue 12 May"
 	AssignURL      string   // POST: photo (repeated) + day or newday; or day_<photoID>
@@ -149,6 +151,8 @@ type TimelineView struct {
 	Days          []TimelineDay // only days that have moments
 	Empty         bool          // no moments at all
 	PendingPhotos int           // imported photos not yet in a moment
+	Notice        string        // duplicates among what was just added
+	Review        Review
 }
 
 // ---- places ----
