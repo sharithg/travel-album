@@ -1,6 +1,7 @@
 {{define "content"}}
 <style>body { {{.Theme.Style}} }</style>
 <main class="opener{{if ne .Theme.Text "#FFFFFF"}} is-light{{end}}{{if not .HasMap}} opener-no-map{{end}}" style="{{.Theme.Style}}">
+{{template "exits" .Trip}}
 {{if .HasMap}}<svg class="opener-map" viewBox="-20 -6 200 345" preserveAspectRatio="xMidYMid slice" role="img" aria-label="{{.MapAria}}">
 <path class="opener-land" d="M81 -10L94 55L89 106L79 155L63 210L38 234L37 275L31 292L37 301L54 300L68 294L74 300L58 306L52 329L75 322L86 345H190V-10Z"/>
 <path class="opener-route" d="{{.MapRoute}}"/>

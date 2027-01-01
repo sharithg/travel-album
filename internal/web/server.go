@@ -99,6 +99,7 @@ func New(store *album.Store, blobs blob.Store, sync ...*drive.Service) (http.Han
 	mux.HandleFunc("POST /trips/{trip}/moments", s.withTrip(s.createMoment))
 	mux.HandleFunc("GET /trips/{trip}/moments/{moment}/edit", s.withTrip(s.editMoment))
 	mux.HandleFunc("POST /trips/{trip}/moments/{moment}", s.withTrip(s.saveMoment))
+	mux.HandleFunc("GET /trips/{trip}/moments/{moment}/photos", s.withTrip(s.momentPhotoList))
 	mux.HandleFunc("GET /trips/{trip}/open", s.withTrip(s.opener))
 	mux.HandleFunc("GET /trips/{trip}/show", s.withTrip(s.slideshow("show")))
 	mux.HandleFunc("GET /trips/{trip}/play", s.withTrip(s.slideshow("play")))

@@ -6,12 +6,16 @@
   color: var(--t-text);
 }
 .show :focus-visible { outline-color: var(--t-text); }
-.show { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
+.show { position: relative; display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
 .show [hidden] { display: none; }
 
-/* Not drawn: shown only to keyboard users. Escape does the same. */
-.show .show-close { position: absolute; z-index: 2; left: 8px; top: 8px; padding: 8px 14px; border-radius: 999px; background: var(--t-accent); color: var(--t-ink); font-weight: 700; }
-.show .show-close:not(:focus) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The way out, over the top right of the photo. Solid, ringed and shadowed, so
+   that it reads on any picture. show.js fades it during autoplay. */
+.show .exits { position: absolute; z-index: 2; top: calc(24 * var(--u)); right: calc(24 * var(--u)); display: flex; gap: calc(8 * var(--u)); transition: opacity .4s; }
+.show .exits.is-idle { opacity: .25; }
+.show .exit { display: grid; place-items: center; width: max(44px, calc(56 * var(--u))); height: max(44px, calc(56 * var(--u))); border-radius: 50%; background: var(--t-bg); color: var(--t-text); box-shadow: 0 0 0 2px var(--t-ring), 0 2px 12px rgb(0 0 0 / .4); }
+.show .exit .icon { width: calc(24 * var(--u)); height: calc(24 * var(--u)); min-width: 20px; min-height: 20px; }
+@media (prefers-reduced-motion: reduce) { .show .exits { transition: none; } }
 
 .show-top { flex: 1; min-height: 0; display: flex; }
 .show-panel {
@@ -44,11 +48,13 @@
 .show-stage { position: relative; flex: 1; min-width: 0; }
 .show-photo, .show-nophoto { position: absolute; inset: 0; width: 100%; height: 100%; border-bottom-left-radius: calc(28 * var(--u)); }
 .show-photo { object-fit: cover; }
+.show-photo.is-whole { object-fit: contain; object-position: center; background: var(--t-sea); }
+.show-count { position: absolute; left: calc(24 * var(--u)); bottom: calc(24 * var(--u)); padding: calc(6 * var(--u)) calc(14 * var(--u)); border-radius: 999px; background: var(--t-bg); color: var(--t-text); font-size: calc(17 * var(--u)); font-weight: 600; font-variant-numeric: tabular-nums; }
 .show-nophoto { display: grid; place-items: center; background: var(--t-sea); font-size: calc(21 * var(--u)); color: var(--t-text); }
 .show-controls { position: absolute; right: calc(24 * var(--u)); bottom: calc(24 * var(--u)); display: flex; gap: calc(8 * var(--u)); }
 .show-controls button { height: calc(56 * var(--u)); border: 0; border-radius: calc(28 * var(--u)); }
 .show-controls button:focus-visible { box-shadow: 0 0 0 8px var(--t-bg); }
-.show-step { display: grid; place-items: center; width: calc(56 * var(--u)); padding: 0; background: var(--t-bg); color: var(--t-text); }
+.show-step { display: grid; place-items: center; border-radius: 50%; height: calc(56 * var(--u)); width: calc(56 * var(--u)); padding: 0; background: var(--t-bg); color: var(--t-text); }
 .show-step .icon { width: calc(24 * var(--u)); height: calc(24 * var(--u)); }
 .show-play { min-width: calc(104 * var(--u)); padding: 0 calc(24 * var(--u)); background: var(--t-accent); color: var(--t-ink); font-size: calc(18 * var(--u)); font-weight: 700; }
 
@@ -102,7 +108,9 @@
   .show-where { margin-top: 0; }
   .show-stage { flex: none; width: 100%; height: min(75vw, 60vh); }
   .show-photo, .show-nophoto { border-bottom-left-radius: 0; }
+  .show .exits { top: 16px; right: 16px; }
   .show-controls { right: 16px; bottom: 16px; }
+  .show-count { left: 16px; bottom: 16px; }
   .show-timeline { height: auto; padding: 8px 18px 24px; }
   .show-day { flex-shrink: 0; min-width: calc(var(--n) * 96px); }
 }

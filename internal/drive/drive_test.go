@@ -356,14 +356,30 @@ func TestSkippedFilesStaySkipped(t *testing.T) {
 	}
 }
 
+func TestSyncBuildsTheTimeline(t *testing.T) {
+	e := ready(t)
+	e.addPhotos(3)
+	e.g.Add(photo("undated", ""))
+	e.sync()
+	tr := e.photos()
+	if len(tr.Moments) != 1 || len(tr.MomentPhotos(tr.Moments[0].ID)) != 3 {
+		t.Fatalf("a first sync should build the timeline: %+v", tr.Moments)
+	}
+	for _, p := range tr.Photos {
+		if (p.MomentID == "") != (p.TakenAt == nil) {
+			t.Fatal("only undated photos wait", p.Day, p.MomentID)
+		}
+	}
+}
+
 func TestPhotosAlreadySortedStayPut(t *testing.T) {
 	e := ready(t)
 	e.addPhotos(3)
 	e.sync()
 	first := e.photos()
 	err := e.store.Update(ctx, e.trip, func(tr *album.Trip) error {
-		tr.Build()
 		tr.MovePhoto(first.Photos[2].ID, "2026-05-20")
+		tr.Build()
 		tr.Moments[0].Title = "Morning walk"
 		return nil
 	})
@@ -380,14 +396,73 @@ func TestPhotosAlreadySortedStayPut(t *testing.T) {
 			t.Fatal("a sorted photo moved", p, q)
 		}
 	}
-	if err := e.store.Update(ctx, e.trip, func(tr *album.Trip) error { tr.Build(); return nil }); err != nil {
+	// "late" joins the morning; "evening" starts a moment, next to the one for
+	// the photo moved to another day.
+	if len(after.Moments) != 3 || len(after.MomentPhotos(before.Moments[0].ID)) != 3 {
+		t.Fatalf("moments: %+v", after.Moments)
+	}
+	if m := after.Moment(before.Moments[0].ID); m.Title != "Morning walk" || m.CoverID != before.Moments[0].CoverID {
+		t.Fatalf("the user's moment changed: %+v", m)
+	}
+}
+
+// Photos left waiting by an earlier run are placed by the next one, even if it
+// finds nothing new.
+func TestWaitingPhotosArePickedUp(t *testing.T) {
+	e := ready(t)
+	e.addPhotos(3)
+	e.sync()
+	err := e.store.Update(ctx, e.trip, func(tr *album.Trip) error {
+		for i := range tr.Photos {
+			tr.Photos[i].MomentID = ""
+		}
+		tr.Moments = nil
+		return nil
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
-	built := e.photos()
-	// "late" joins the morning; "evening" and the photo moved to another day
-	// each start a moment.
-	if len(built.Moments) != 3 || len(built.MomentPhotos(before.Moments[0].ID)) != 3 {
-		t.Fatalf("moments after building again: %d", len(built.Moments))
+	fetched := e.g.Count("/thumb/")
+	e.sync()
+	l, tr := e.state()
+	if l.Added != 0 || e.g.Count("/thumb/") != fetched || len(tr.Moments) != 1 || len(tr.MomentPhotos(tr.Moments[0].ID)) != 3 {
+		t.Fatalf("added %d, moments %+v", l.Added, tr.Moments)
+	}
+	e.sync()
+	if again := e.photos(); len(again.Moments) != 1 || again.Moments[0].ID != tr.Moments[0].ID {
+		t.Fatal("a moment was made twice")
+	}
+}
+
+// A long run shows its photos as it goes.
+func TestLongSyncBuildsAsItGoes(t *testing.T) {
+	e := ready(t)
+	e.s.BuildEvery, e.s.Workers = 0, 1
+	e.addPhotos(8)
+	var mu sync.Mutex
+	var seen int
+	e.g.Set(func() {
+		e.g.Before = func(r *http.Request) {
+			if !strings.HasPrefix(r.URL.Path, "/thumb/p7") {
+				return
+			}
+			tr, err := e.store.Trip(ctx, e.trip)
+			if err != nil || len(tr.Moments) == 0 {
+				return
+			}
+			mu.Lock()
+			seen = max(seen, len(tr.MomentPhotos(tr.Moments[0].ID)))
+			mu.Unlock()
+		}
+	})
+	e.sync()
+	mu.Lock()
+	defer mu.Unlock()
+	if seen < 5 {
+		t.Fatal("photos on the timeline before the run ended:", seen)
+	}
+	if tr := e.photos(); len(tr.Moments) != 1 || len(tr.MomentPhotos(tr.Moments[0].ID)) != 8 {
+		t.Fatalf("%+v", tr.Moments)
 	}
 }
 

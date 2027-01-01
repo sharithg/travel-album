@@ -6,7 +6,12 @@
   color: var(--t-text);
 }
 .opener :focus-visible { outline-color: var(--t-text); }
-.opener { display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
+.opener { position: relative; display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
+
+/* The way out. It ends above the first line of text. */
+.opener .exits { position: absolute; z-index: 2; top: calc(12 * var(--u)); right: calc(24 * var(--u)); display: flex; gap: calc(8 * var(--u)); }
+.opener .exit { display: grid; place-items: center; width: max(44px, calc(56 * var(--u))); height: max(44px, calc(56 * var(--u))); border-radius: 50%; background: var(--t-sea); color: var(--t-text); box-shadow: 0 0 0 2px var(--t-ring); }
+.opener .exit .icon { width: calc(24 * var(--u)); height: calc(24 * var(--u)); min-width: 20px; min-height: 20px; }
 
 .opener-map { flex-shrink: 0; width: calc(470 * var(--u)); height: 100%; background: var(--t-sea); }
 .opener-land { fill: var(--t-land); }
@@ -21,7 +26,7 @@
 .opener-body {
   flex: 1; min-width: 0; min-height: 0; overflow: hidden auto;
   display: flex; flex-direction: column;
-  padding: calc(72 * var(--u)) calc(56 * var(--u)) calc(56 * var(--u)) calc(64 * var(--u));
+  padding: max(calc(72 * var(--u)), calc(44px + 20 * var(--u))) calc(56 * var(--u)) calc(56 * var(--u)) calc(64 * var(--u));
 }
 .opener-body > * { flex-shrink: 0; overflow-wrap: anywhere; }
 .opener-date { margin-bottom: calc(14 * var(--u)); font-size: calc(22 * var(--u)); font-weight: 600; color: var(--t-label); }
@@ -76,7 +81,8 @@
 @media (max-width: 899px), (max-aspect-ratio: 5/4) {
   .page-opener { --u: 1px; }
   .opener { flex-direction: column-reverse; justify-content: flex-end; height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible; }
-  .opener-body { flex: none; overflow: visible; padding: 40px 24px 24px; }
+  .opener .exits { top: 16px; right: 16px; }
+  .opener-body { flex: none; overflow: visible; padding: 88px 24px 24px; }
   .opener-title { font-size: 64px; }
   .opener-title.is-long { font-size: 48px; }
   .opener-title.is-very-long { font-size: 36px; }

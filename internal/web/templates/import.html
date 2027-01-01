@@ -4,7 +4,7 @@
 <div>
 <h1>{{if .Days}}{{.Heading}}{{else if .Undated}}Give your photos a day{{else}}No photos yet{{end}}</h1>
 {{with .Notice}}<p class="added" role="status">{{.}}</p>{{end}}
-<p class="intro">{{if .Days}}{{.Intro}}{{else if .Undated}}None of these photos says when it was taken. Choose a date for them to start the timeline.{{else}}{{.Trip.Name}} has no photos to sort. You can still write down a moment.{{end}}</p>
+<p class="intro">{{if .Days}}{{.Intro}}{{else if .Undated}}None of these photos says when it was taken. Choose a date for them to {{if .Started}}add them to{{else}}start{{end}} the timeline.{{else}}{{.Trip.Name}} has no photos to sort. You can still write down a moment.{{end}}</p>
 </div>
 
 {{template "review" .}}
@@ -82,6 +82,7 @@
 {{if or .Days .Undated}}
 <form method="post" action="{{.BuildURL}}"><button class="btn btn-primary build">Build the timeline</button></form>
 <a class="btn btn-outline" href="{{.Trip.AddPhotosURL}}">{{template "icon-plus"}}Add photos</a>
+{{if .Started}}<a class="btn btn-outline" href="{{.Trip.TimelineURL}}">Go to the timeline</a>{{end}}
 {{else}}
 <a class="btn btn-primary build" href="{{.Trip.AddPhotosURL}}">{{template "icon-plus"}}Add photos</a>
 <a class="btn btn-outline" href="{{.Trip.AddMomentURL}}">{{template "icon-plus"}}Add a moment</a>

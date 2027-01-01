@@ -42,9 +42,11 @@ function batches(items) {
   return out;
 }
 
-async function send(batch, anyway = false) {
+async function send(batch, anyway = false, more = false) {
   const body = new FormData();
   if (anyway) body.append('anyway', '1');
+  // The album sorts the photos onto the timeline once, after the last batch.
+  if (more) body.append('more', '1');
   for (const item of batch) {
     body.append('key', item.key);
     body.append('photos', item.file);
@@ -84,9 +86,10 @@ async function upload(items) {
       small.push(item);
     }
   }
-  for (const batch of batches(small)) {
+  const all = batches(small);
+  for (const [n, batch] of all.entries()) {
     try {
-      const answer = await send(batch);
+      const answer = await send(batch, false, n < all.length - 1);
       added += answer.added;
       undated += answer.undated;
       improved += answer.improved;

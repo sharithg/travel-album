@@ -32,6 +32,7 @@ type AddView struct {
 	Improved          int
 	Failed            []FailedFile
 	Skipped           []SkippedFile
+	Started           bool   // the trip has a timeline, which new photos join
 	ImportURL         string // the import screen, saying what was added
 }
 
@@ -64,6 +65,7 @@ func (s *server) addView(t album.Trip) AddView {
 	v := AddView{
 		Page: s.page("add", "Add photos"), Trip: links(t), Action: tripURL(t.ID) + "/photos",
 		Accept: acceptTypes, MaxFiles: maxFiles, MaxFile: maxFile, MaxTotal: maxRequest,
+		Started: len(t.Moments) > 0,
 	}
 	return v
 }
@@ -197,6 +199,14 @@ func (s *server) addPhotos(w http.ResponseWriter, r *http.Request, t album.Trip)
 			if p.ID != "" && p.TakenAt == nil {
 				out.Undated++
 			}
+		}
+	}
+	// A trip that has a timeline takes the new photos onto it, once the last
+	// batch is in. One that has none is checked first.
+	if r.PostFormValue("more") == "" {
+		// The photos are saved; if this fails they wait on the import screen.
+		if err := s.store.BuildTimeline(context.WithoutCancel(r.Context()), t.ID, true); err != nil {
+			log.Print("build timeline: ", err)
 		}
 	}
 	if asJSON {

@@ -2,7 +2,7 @@
 <style>body { {{.Theme.Style}} }</style>
 <main class="show" style="{{.Theme.Style}}">
 {{if .HasSlides}}
-<a class="show-close" href="{{.CloseURL}}">Back to the timeline</a>
+{{template "exits" .Trip}}
 <div class="show-top">
 <section class="show-panel" aria-label="Current moment">
 {{with .Current}}<div class="show-text">
@@ -28,12 +28,17 @@
 </div>
 </section>
 <div class="show-stage">
-<img class="show-photo" {{if .Current.HasImage}}src="{{.Current.Image.URL}}" alt="{{.Current.Image.Alt}}"{{else}}alt="" hidden{{end}}>
+<img class="show-photo" {{if .Current.HasImage}}src="{{.Photo.URL}}" alt="{{.Photo.Alt}}"{{else}}alt="" hidden{{end}}>
 <p class="show-nophoto"{{if .Current.HasImage}} hidden{{end}}>No photo for this moment</p>
-<div class="show-controls" hidden>
-<button type="button" class="show-step" data-step="-1" aria-label="Previous moment">{{template "icon-prev"}}</button>
+<p class="show-count"{{if le .Current.Count 1}} hidden{{end}}>{{add .PhotoIndex 1}} of {{.Current.Count}}</p>
+{{if .Several}}<noscript><div class="show-controls">
+{{if .PrevURL}}<a class="show-step" href="{{.PrevURL}}" aria-label="Previous">{{template "icon-prev"}}</a>{{end}}
+{{if .NextURL}}<a class="show-step" href="{{.NextURL}}" aria-label="Next">{{template "icon-next"}}</a>{{end}}
+</div></noscript>{{end}}
+<div class="show-controls" hidden data-photo="{{.PhotoIndex}}">
+<button type="button" class="show-step" data-step="-1" aria-label="{{if .Several}}Previous{{else}}Previous moment{{end}}">{{template "icon-prev"}}</button>
 <button type="button" class="show-play">Play</button>
-<button type="button" class="show-step" data-step="1" aria-label="Next moment">{{template "icon-next"}}</button>
+<button type="button" class="show-step" data-step="1" aria-label="{{if .Several}}Next{{else}}Next moment{{end}}">{{template "icon-next"}}</button>
 </div>
 </div>
 </div>
@@ -56,6 +61,7 @@
 <h1>{{.Trip.Name}}</h1>
 <p>No moments to show yet.</p>
 <a class="btn btn-gold" href="{{.CloseURL}}">Back to the timeline</a>
+<a class="btn btn-gold" href="{{.Trip.TripsURL}}">My trips</a>
 </div>
 {{end}}
 </main>

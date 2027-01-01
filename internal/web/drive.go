@@ -47,7 +47,7 @@ var driveMessages = map[string]struct {
 	"disconnected": {"Google Drive is disconnected. Your photos are still here.", false},
 	"unrevoked":    {"The connection was deleted here, but Google could not be told. Remove the app at myaccount.google.com/permissions.", true},
 	"queued":       {"Sync started.", false},
-	"linked":       {"Folder linked. Photos are being copied.", false},
+	"linked":       {"Folder linked. Photos are copied and put on the timeline.", false},
 	"unlinked":     {"Folder unlinked. The photos already synced are still here.", false},
 	"badlink":      {"That is not a Google Drive folder link.", true},
 	"notfolder":    {"That folder is not there, or this account cannot open it.", true},

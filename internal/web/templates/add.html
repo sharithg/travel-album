@@ -17,7 +17,7 @@
 {{end}}
 <section class="card" aria-labelledby="device-h">
 <h2 id="device-h">From this device</h2>
-<p class="small">They are sorted into days by the date each was taken. Up to 25 MB each.</p>
+<p class="small">They are sorted into days by the date each was taken{{if .Started}}, and go straight onto the timeline{{end}}. Up to 25 MB each.</p>
 <form class="upload" method="post" action="{{.Action}}" enctype="multipart/form-data" data-max-file="{{.MaxFile}}" data-done="{{.Trip.ImportURL}}">
 <label class="sr-only" for="photos">Photos</label>
 <input id="photos" type="file" name="photos" accept="{{.Accept}}" multiple required>
@@ -38,7 +38,7 @@
 </section>
 <section class="card" aria-labelledby="drive-h">
 <h2 id="drive-h">From Google Drive</h2>
-<p class="small">Link this trip to a folder, and its photos arrive by themselves.</p>
+<p class="small">Link this trip to a folder, and its photos arrive on the timeline by themselves.</p>
 <a class="btn btn-outline" href="{{.Trip.DriveURL}}">Choose from Google Drive</a>
 </section>
 </main>

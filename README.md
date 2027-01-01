@@ -68,6 +68,18 @@ port:
 it waits for the next change. A new or edited migration is picked up like any
 other change, so it can reach your database as soon as you save it.
 
+## Timeline and slideshows
+
+Photos are grouped into moments by day, pauses and distance. A trip without a
+timeline waits for **Build the timeline** after an upload from this device; once
+it has one, new uploads join it. Drive syncs always build it.
+
+The slideshows show every photo of a moment, the cover first, then in the order
+taken. Arrow keys step through photos; with Shift they skip to the next or
+previous moment.
+
+The opener and both slideshows have buttons to **My trips** and back to the
+timeline. Escape in a slideshow goes to the timeline.
 ## Maps
 
 Both slideshows have a small map in a corner that follows the current moment.
@@ -117,6 +129,9 @@ name, or paste a folder link. The app then syncs about every 15 minutes while it
 runs, or when you choose **Sync now**. A sync that was stopped carries on after
 a restart.
 
+- Dated photos go onto the timeline by themselves, during a long sync and at its
+  end. Photos and moments already there are not moved. Undated ones wait on the
+  import screen.
 - Access is **read-only**. Nothing in Drive is changed.
 - A photo deleted in Drive stays in the album. Unlinking a folder or
   disconnecting keeps the photos already copied.

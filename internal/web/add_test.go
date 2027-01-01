@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"image"
@@ -10,8 +11,11 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
+
+	"travel-album/internal/album"
 )
 
 // shot is a JPEG saying it was taken at a time ("" = not saying).
@@ -171,5 +175,61 @@ func TestAddPhotosLimits(t *testing.T) {
 	}
 	if w := upload(a, "nope", nil, false, png); w.Code != 404 {
 		t.Fatal(w.Code)
+	}
+}
+
+// A trip with a timeline takes uploads onto it after the last batch; one without
+// is checked first.
+func TestUploadJoinsTheTimeline(t *testing.T) {
+	a := newApp(t)
+	tr, err := a.store.Create(context.Background(), album.Trip{Name: "New"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	placed := func() (n int) {
+		for _, p := range a.trip(tr.ID).Photos {
+			if p.MomentID != "" {
+				n++
+			}
+		}
+		return n
+	}
+	upload(a, tr.ID, nil, false, shot("2026:05:12 09:00:00"), shot(""))
+	if placed() != 0 {
+		t.Fatal("built before the first review")
+	}
+	a.post("/trips/new-2/build", nil, 303)
+	if placed() != 1 {
+		t.Fatal("not built")
+	}
+	first := a.trip(tr.ID).Moments[0]
+	var b bytes.Buffer
+	m := multipart.NewWriter(&b)
+	m.WriteField("more", "1")
+	p, _ := m.CreateFormFile("photos", "a.jpg")
+	p.Write(shot("2026:05:12 09:10:00"))
+	m.Close()
+	r := httptest.NewRequest("POST", "/trips/"+tr.ID+"/photos", &b)
+	r.Header.Set("Content-Type", m.FormDataContentType())
+	a.do(r)
+	if placed() != 1 {
+		t.Fatal("built before the last batch")
+	}
+	upload(a, tr.ID, nil, true, shot("2026:05:13 18:00:00"))
+	now := a.trip(tr.ID)
+	if placed() != 3 || len(now.Moments) != 2 || len(now.MomentPhotos(first.ID)) != 2 {
+		t.Fatalf("placed %d, moments %+v", placed(), now.Moments)
+	}
+	if body := a.get("/trips/new-2/import", 200); !strings.Contains(body, "Photos with a date are on the timeline") || !strings.Contains(body, "1 photo has no date") {
+		t.Fatal("import screen")
+	}
+	// Giving the last one a day puts it there too.
+	for _, p := range now.Photos {
+		if p.Day == "" {
+			a.post("/trips/new-2/import/assign", url.Values{"day_" + p.ID: {"2026-05-13"}}, 303)
+		}
+	}
+	if placed() != 4 {
+		t.Fatal("a photo given a day is still waiting")
 	}
 }

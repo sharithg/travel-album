@@ -24,6 +24,8 @@ type Service struct {
 	Lease   time.Duration // how long a silent run keeps its trip
 	Backoff time.Duration // first wait before a retry
 	Workers int           // photos copied at once, over all trips
+	// BuildEvery is how often a long run puts what has arrived on the timeline.
+	BuildEvery time.Duration
 
 	owner              string // names this process's leases
 	client, noRedirect *http.Client
@@ -40,7 +42,7 @@ type Service struct {
 func New(cfg Config, store *album.Store, blobs blob.Store) *Service {
 	s := &Service{
 		cfg: cfg, store: store, blobs: blobs,
-		Every: 15 * time.Minute, Tick: 10 * time.Second, Lease: time.Minute, Backoff: time.Second, Workers: 3,
+		Every: 15 * time.Minute, Tick: 10 * time.Second, Lease: time.Minute, Backoff: time.Second, Workers: 3, BuildEvery: 20 * time.Second,
 		owner: album.NewID(), wake: make(chan struct{}, 1), running: map[string]bool{},
 	}
 	s.slots = sync.OnceValue(func() chan struct{} { return make(chan struct{}, s.Workers) })

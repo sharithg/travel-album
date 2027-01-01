@@ -45,7 +45,7 @@
 {{end}}
 {{if .Drive.Ready}}<form method="post" action="{{.SyncURL}}"><button class="btn btn-primary">Sync now</button></form>{{end}}
 <a class="btn btn-outline" href="{{.Trip.ImportURL}}">Check sorted photos</a>
-<p class="small">New photos are picked up about every 15 minutes while the album is running. Photos deleted in Drive stay here.</p>
+<p class="small">Photos with a date go onto the timeline by themselves as they arrive. New photos are picked up about every 15 minutes while the album is running. Photos deleted in Drive stay here.</p>
 </section>
 <div class="links">
 {{if .Drive.Ready}}<a href="{{.FoldersURL}}">Change folder</a>{{end}}

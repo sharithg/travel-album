@@ -151,6 +151,16 @@ func (s *server) importPage(w http.ResponseWriter, r *http.Request, t album.Trip
 		s.fail(w, err)
 		return
 	}
+	v.Started = len(t.Moments) > 0
+	if v.Started {
+		// Trips without moments only hold cover art in the seed data, so this
+		// is only asked of one with a timeline.
+		waiting := slices.ContainsFunc(t.Photos, func(p album.Photo) bool { return p.Day != "" && p.MomentID == "" })
+		v.Intro = "Photos with a date are on the timeline, sorted by when they were taken. Move anything that landed in the wrong place."
+		if waiting {
+			v.Intro = "Some photos with a date are not on the timeline yet. Check their days, then build the timeline."
+		}
+	}
 	byDay := photosByDay(t)
 	for _, p := range byDay[""] {
 		v.Undated = append(v.Undated, importPhoto(p))
@@ -232,15 +242,23 @@ func (s *server) assign(w http.ResponseWriter, r *http.Request, t album.Trip) {
 		}
 	}
 	err = s.store.Update(r.Context(), t.ID, func(t *album.Trip) error {
+		dated := false // a photo without a date was given one
 		for id, day := range moves {
 			if day == "none" {
 				day = ""
 			} else if !validDate(day) {
 				return badRequest("that is not a date")
 			}
-			if !t.MovePhoto(id, day) {
+			p := t.Photo(id)
+			if p == nil {
 				return badRequest("unknown photo")
 			}
+			dated = dated || p.Day == "" && day != ""
+			t.MovePhoto(id, day)
+		}
+		// On a trip with a timeline, it goes straight onto it.
+		if dated && len(t.Moments) > 0 {
+			t.Build()
 		}
 		return nil
 	})
@@ -672,6 +690,10 @@ func (s *server) slideshow(page string) func(http.ResponseWriter, *http.Request,
 		v := SlideshowView{Page: s.page(page, t.Name+": slideshow"), Trip: links(t), Theme: themeStyle(t.Theme), Slides: []Slide{}}
 		v.CloseURL = v.Trip.TimelineURL
 		start := r.URL.Query().Get("m")
+		counts := map[string]int{}
+		for _, p := range t.Photos {
+			counts[p.MomentID]++
+		}
 		for dayNo, d := range t.Days {
 			moments := t.DayMoments(d.Date)
 			if len(moments) == 0 {
@@ -693,6 +715,8 @@ func (s *server) slideshow(page string) func(http.ResponseWriter, *http.Request,
 					sl.PhonePlace = join(m.Place.Name, m.Place.City)
 				}
 				sl.Image, sl.HasImage = t.MomentCover(m)
+				sl.Count = counts[m.ID]
+				v.Several = v.Several || sl.Count > 1
 				if lat, lng, ok := album.Position(m.Place.Lat, m.Place.Lng); ok {
 					sl.Lat, sl.Lng, v.Map = &lat, &lng, true
 				}
@@ -709,6 +733,7 @@ func (s *server) slideshow(page string) func(http.ResponseWriter, *http.Request,
 		}
 		if v.HasSlides = len(v.Slides) > 0; v.HasSlides {
 			v.Current = v.Slides[v.Start]
+			startPhoto(&v, t, r.URL.Query().Get("p"))
 		}
 		// json.Marshal escapes <, > and &, so this is safe inside a script element.
 		b, err := json.Marshal(v.Slides)

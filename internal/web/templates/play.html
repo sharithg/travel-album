@@ -1,10 +1,12 @@
 {{define "content"}}
 {{if .HasSlides}}
-<main class="player" style="{{.Theme.Style}}" data-start="{{.Start}}">
+<main class="player" style="{{.Theme.Style}}" data-start="{{.Start}}" data-photo="{{.PhotoIndex}}">
 <div class="media">
-<img id="photo" {{if .Current.HasImage}}src="{{.Current.Image.URL}}" alt="{{.Current.Image.Alt}}" style="object-position: {{.Current.Image.Position}}"{{else}}alt="" hidden{{end}} draggable="false">
-<a class="zone prev" aria-label="Previous moment" draggable="false"{{if gt .Start 0}} href="?m={{(index .Slides (add .Start -1)).ID}}"{{end}}></a>
-<a class="zone next" aria-label="Next moment" draggable="false"{{if lt (add .Start 1) (len .Slides)}} href="?m={{(index .Slides (add .Start 1)).ID}}"{{end}}></a>
+<img id="photo" {{if .Current.HasImage}}src="{{.Photo.URL}}" alt="{{.Photo.Alt}}" style="object-position: {{.Photo.Position}}"{{else}}alt="" hidden{{end}} draggable="false">
+<a class="zone prev" aria-label="{{if .Several}}Previous{{else}}Previous moment{{end}}" draggable="false"{{if .PrevURL}} href="{{.PrevURL}}"{{end}}></a>
+<a class="zone next" aria-label="{{if .Several}}Next{{else}}Next moment{{end}}" draggable="false"{{if .NextURL}} href="{{.NextURL}}"{{end}}></a>
+<p class="count"{{if le .Current.Count 1}} hidden{{end}}>{{add .PhotoIndex 1}} of {{.Current.Count}}</p>
+<a class="home" href="{{.Trip.TripsURL}}" aria-label="My trips" title="My trips">{{template "icon-home"}}</a>
 <a class="close" href="{{.CloseURL}}" aria-label="Close slideshow">{{template "icon-close"}}</a>
 {{if $.Map}}{{template "map-corner" (corner $.Start false)}}{{end}}
 </div>
@@ -37,6 +39,7 @@
 <h1>{{.Trip.Name}}</h1>
 <p>No moments to show yet.</p>
 <a class="btn" href="{{.CloseURL}}">Back to the timeline</a>
+<a class="btn" href="{{.Trip.TripsURL}}">My trips</a>
 </main>
 {{end}}
 {{end}}

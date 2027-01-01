@@ -61,6 +61,14 @@ func (s *Service) SyncTrip(ctx context.Context, tripID string) error {
 		}
 	})
 	err = s.sync(run, link, owner)
+	// Whatever has arrived, now or in an earlier run, goes onto the timeline.
+	if ctx.Err() == nil && !errors.Is(err, album.ErrLeaseLost) && context.Cause(run) == nil {
+		if berr := s.store.BuildTimeline(run, tripID, false); err == nil {
+			err = berr
+		} else if berr != nil {
+			log.Print("drive: ", berr)
+		}
+	}
 	close(stopped)
 	beat.Wait()
 
@@ -265,7 +273,15 @@ func (s *Service) sync(ctx context.Context, link album.DriveLink, owner string) 
 	defer cancel(nil)
 	slots := s.slots()
 	var wg sync.WaitGroup
+	built := time.Now()
 	for _, f := range pending {
+		if time.Since(built) >= s.BuildEvery {
+			// A failure here is left to the build that ends the run.
+			if err := s.store.BuildTimeline(ctx, link.TripID, false); err != nil && ctx.Err() == nil {
+				log.Print("drive: ", err)
+			}
+			built = time.Now()
+		}
 		select {
 		case slots <- struct{}{}:
 		case <-ctx.Done():

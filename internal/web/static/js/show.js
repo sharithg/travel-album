@@ -12,7 +12,12 @@
   const play = $('.show-play');
   const timeline = $('.show-timeline');
   let i = Math.max(0, stops.findIndex((s) => s.classList.contains('is-current')));
+  const deck = albumDeck(slides);
+  const counter = $('.show-count');
+  let j = Number($('.show-controls').dataset.photo) || 0; // photo within the moment
+  let playing = false;
   let timer = 0;
+  let turn = 0; // drops a photo that arrives after the show has moved on
 
   const field = (name, value) => {
     const el = $(name === 'title' ? '.show-text h1' : `[data-f="${name}"]`);
@@ -41,29 +46,44 @@
     }
   };
 
-  // album.Image has no JSON tags, so its keys are capitalised; accept both.
-  const url = (s) => s.image.URL ?? s.image.url;
-  const alt = (s) => s.image.Alt ?? s.image.alt;
-
-  const preload = () => {
-    const next = slides[(i + 1) % slides.length];
-    if (next.hasImage) new Image().src = url(next);
+  // The photo, its place in the moment and the address follow the position.
+  const showPhoto = () => {
+    const at = i;
+    const mine = ++turn;
+    const s = slides[i];
+    photo.hidden = !s.hasImage;
+    $('.show-nophoto').hidden = s.hasImage;
+    const count = () => {
+      counter.hidden = deck.count(at) <= 1;
+      counter.textContent = `${j + 1} of ${deck.count(at)}`;
+    };
+    count();
+    if (!s.hasImage) {
+      photo.removeAttribute('src');
+      photo.alt = '';
+    }
+    deck.photos(at).then((list) => {
+      if (mine !== turn) return;
+      j = Math.min(j, Math.max(0, list.length - 1));
+      count();
+      const p = list[j];
+      if (p && photo.getAttribute('src') !== p.URL) {
+        photo.classList.remove('is-whole');
+        photo.src = p.URL;
+        photo.alt = p.Alt;
+      }
+      history.replaceState(null, '', deck.address(at, p, j));
+      const next = deck.step({ i: at, j }, 1, true);
+      deck.preload(next);
+      deck.preload(next && deck.step(next, 1, true));
+    });
   };
 
+  // The words, map and timeline belong to the moment, so change only with it.
   const render = () => {
     const s = slides[i];
     for (const name of ['tvWhen', 'title', 'caption', 'verdict', 'tip', 'place', 'city']) field(name, s[name]);
     $('.show-rec').hidden = !(s.verdict || s.tip);
-
-    photo.hidden = !s.hasImage;
-    $('.show-nophoto').hidden = s.hasImage;
-    if (s.hasImage) {
-      photo.src = url(s);
-      photo.alt = alt(s);
-    } else {
-      photo.removeAttribute('src');
-      photo.alt = '';
-    }
 
     if (map) {
       map.toggleAttribute('hidden', !s.hasPin);
@@ -84,52 +104,74 @@
 
     fit();
     reveal();
-    preload();
     document.dispatchEvent(new CustomEvent('album:slide', { detail: i }));
   };
 
-  const go = (k) => {
-    i = (k + slides.length) % slides.length;
-    render();
-    const here = new URL(location.href);
-    here.searchParams.set('m', slides[i].id);
-    history.replaceState(null, '', here);
-    $('#announce').textContent = timer ? '' :
-      [slides[i].title, slides[i].tvWhen, `${i + 1} of ${slides.length}`].join(', ');
+  const go = (at) => {
+    const moved = at.i !== i;
+    ({ i, j } = at);
+    if (moved) render();
+    showPhoto();
+    const s = slides[i];
+    const where = deck.count(i) > 1 ? `photo ${j + 1} of ${deck.count(i)}` : '';
+    $('#announce').textContent = playing ? '' : (moved
+      ? [s.title, s.tvWhen, `${i + 1} of ${slides.length}`, where]
+      : [where, s.title]).filter(Boolean).join(', ');
   };
 
+  // The first photo stays long enough to read the words beside it.
   const schedule = () => {
-    clearInterval(timer);
-    timer = setInterval(() => go(i + 1), 5000);
-  };
-  // A manual move while playing gives the new slide its full five seconds.
-  const move = (k) => {
-    if (timer) schedule();
-    go(k);
-  };
-  const toggle = () => {
-    if (timer) {
-      clearInterval(timer);
-      timer = 0;
-    } else {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      go(deck.step({ i, j }, 1, true));
       schedule();
+    }, j === 0 ? 5000 : 3500);
+  };
+  // A manual move while playing gives the new photo its full time.
+  const moveTo = (at) => {
+    if (!at) return;
+    go(at);
+    if (playing) schedule();
+  };
+  const move = (by) => moveTo(deck.step({ i, j }, by, true));
+  // A whole moment at a time, to its first photo.
+  const jump = (k) => moveTo({ i: (k + slides.length) % slides.length, j: 0 });
+  // The way out fades while the show plays by itself and nobody is there.
+  const exits = $('.exits');
+  let idle = 0;
+  const wake = () => {
+    clearTimeout(idle);
+    exits.classList.remove('is-idle');
+    if (playing) {
+      idle = setTimeout(() => {
+        if (!exits.contains(document.activeElement)) exits.classList.add('is-idle');
+      }, 3000);
     }
-    play.textContent = timer ? 'Pause' : 'Play';
+  };
+  for (const type of ['pointermove', 'pointerdown', 'touchstart', 'keydown', 'focusin']) {
+    document.addEventListener(type, wake, { passive: true });
+  }
+  const toggle = () => {
+    playing = !playing;
+    if (playing) schedule();
+    else clearTimeout(timer);
+    play.textContent = playing ? 'Pause' : 'Play';
+    wake();
   };
 
   // The map (map.js) asks for a moment, and for autoplay to stop while open.
-  document.addEventListener('album:goto', (e) => move(e.detail));
-  document.addEventListener('album:pause', () => { if (timer) toggle(); });
+  document.addEventListener('album:goto', (e) => jump(e.detail));
+  document.addEventListener('album:pause', () => { if (playing) toggle(); });
 
   $('.show-controls').hidden = false;
   play.addEventListener('click', toggle);
   for (const b of document.querySelectorAll('[data-step]')) {
-    b.addEventListener('click', () => move(i + Number(b.dataset.step)));
+    b.addEventListener('click', () => move(Number(b.dataset.step)));
   }
   stops.forEach((stop, k) => stop.addEventListener('click', (e) => {
     if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    move(k);
+    jump(k);
   }));
 
   document.addEventListener('keydown', (e) => {
@@ -138,13 +180,16 @@
     if (document.querySelector('dialog[open]')) return;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
-      move(i + (e.key === 'ArrowLeft' ? -1 : 1));
+      // With Shift, on to the next moment.
+      const by = e.key === 'ArrowLeft' ? -1 : 1;
+      if (e.shiftKey) jump(i + by);
+      else move(by);
     } else if (e.key === ' ' && !e.target.closest('button')) {
       // A focused button handles Space itself.
       e.preventDefault();
       if (!e.repeat) toggle();
     } else if (e.key === 'Escape' && !e.repeat) {
-      location.href = $('.show-close').href;
+      location.href = $('.exit-close').href;
     }
   });
 
@@ -152,5 +197,6 @@
   document.fonts.ready.then(() => { fit(); reveal(); });
   fit();
   reveal();
-  preload();
+  deck.fitPhoto(photo, 1, 2.2);
+  showPhoto();
 })();

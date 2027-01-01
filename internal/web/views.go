@@ -108,6 +108,7 @@ type ImportView struct {
 	Heading        string // "58 photos sorted into five days"
 	Intro          string
 	DatedCount     int
+	Started        bool // the trip has a timeline
 	UndatedCount   int
 	UndatedHeading string // "6 photos have no date"
 	Undated        []ImportPhoto
@@ -322,6 +323,7 @@ type Slide struct {
 	PhonePlace string      `json:"phonePlace"` // "Pena Palace, Sintra"
 	Image      album.Image `json:"image"`      // url, alt, position (phone crop)
 	HasImage   bool        `json:"hasImage"`
+	Count      int         `json:"count"` // photos of the moment
 	Verdict    string      `json:"verdict"`
 	Tip        string      `json:"tip"`
 	HasPin     bool        `json:"hasPin"`
@@ -351,6 +353,11 @@ type SlideshowView struct {
 	HasSlides  bool
 	Start      int         // index of the starting slide
 	Current    Slide       // Slides[Start], for server rendering; zero if none
+	Photo      album.Image // ?p=<photoID>: the photo of Current shown first
+	PhotoIndex int         // its place in the moment, from 0
+	PrevURL    string      // the photo before and after, for use without script
+	NextURL    string
+	Several    bool        // some moment has more than one photo
 	SlidesJSON template.JS // JSON array of Slide, for <script type="application/json">
 	HasMap     bool
 	MapRoute   string // SVG path data, viewBox 0 0 150 345

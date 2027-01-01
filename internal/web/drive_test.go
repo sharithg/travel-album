@@ -132,8 +132,8 @@ func TestDriveFlow(t *testing.T) {
 			t.Error("sync page lacks", want)
 		}
 	}
-	if body := a.get("/trips/japan", 200); !strings.Contains(body, "2 photos waiting") {
-		t.Error("timeline does not mention the synced photos")
+	if body := a.get("/trips/japan", 200); !strings.Contains(body, "1 photo not on the timeline yet") || !strings.Contains(body, "Tuesday morning") {
+		t.Error("the dated photo is not on the timeline, or the other not waiting")
 	}
 	if body := a.get("/trips/japan/import", 200); !strings.Contains(body, "1 photo sorted into one day") || !strings.Contains(body, "1 photo has no date") {
 		t.Error("import screen")
