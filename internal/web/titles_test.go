@@ -20,7 +20,7 @@ func TestSuggestedTitle(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := "/trips/" + trip.ID + "/moments/m"
-	if body := a.get(path+"/edit", 200); !strings.Contains(body, "Use suggested title") || !strings.Contains(body, "Morning in Marrakesh") {
+	if body := a.get(path+"/edit", 200); !strings.Contains(body, "Use suggested title") || !strings.Contains(body, "Morning in Marrakech") {
 		t.Fatal("no suggestion")
 	}
 
@@ -30,7 +30,7 @@ func TestSuggestedTitle(t *testing.T) {
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	w := a.do(r)
 	body := w.Body.String()
-	if !strings.Contains(body, `value="Morning in Marrakesh"`) || !strings.Contains(body, "Mint tea") || strings.Contains(body, "Use suggested title") {
+	if !strings.Contains(body, `value="Morning in Marrakech"`) || !strings.Contains(body, "Mint tea") || strings.Contains(body, "Use suggested title") {
 		t.Fatal("suggestion not filled in", w.Code, body)
 	}
 	if m := a.trip(trip.ID).Moments[0]; m.Title != "Tuesday morning" || m.Caption != "" {

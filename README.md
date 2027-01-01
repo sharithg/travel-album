@@ -104,15 +104,16 @@ timeline.
 ## Moment titles and place names
 
 The app names a moment after where its photos were taken: "Morning in
-Marrakesh", then "Later that morning in Marrakesh" if the day has a second, or
-"From Marrakesh to Ouarzazate" for one that travelled 25 km or more. Without a
+Marrakech", then "Later that morning in Marrakech" if the day has a second, or
+"From Marrakech to Ouarzazate" for one that travelled 25 km or more. Without a
 position it is "Tuesday morning". The town is also recorded on a moment that has
 no place or city. Positions never leave the machine: the names are looked up in a
 list built into the program (`internal/geo`).
 
 A title you write is never changed. Moments made before titles named places are
 renamed once, after the app starts, and only where the title is exactly what the
-app had made; every other title is kept as yours. The moment editor offers **Use
+app had made; every other title is kept as yours. Where no
+place is known, an old "Photos at 15:00" becomes "Tuesday afternoon". The moment editor offers **Use
 suggested title** when the place gives a different one.
 
 A lookup weighs distance against population, so that a photo in a city gets the
@@ -125,9 +126,10 @@ Place names are from [GeoNames](https://www.geonames.org), licensed
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The list is a subset:
 its `cities500` dump (populated places with more than 500 people, or the seat of a
 district) without neighbourhoods or historical sites, reduced to name, country,
-position and rounded population. Names are GeoNames' main name, such as
-"Marrakesh". Villages below that size have no name here, Merzouga among them.
-Positions known to be wrong are corrected in `internal/geo/gen`.
+position and rounded population. Names are GeoNames' main name, except where
+`internal/geo/gen` corrects one to common English use ("Marrakech", "Fez",
+"Seville"). It also corrects positions known to be wrong and adds, by hand,
+villages too small for the dump (Merzouga).
 
 To remake `internal/geo/places.bin.gz`, download into a new, empty directory from
 <https://download.geonames.org/export/dump/> the files `cities500.zip` (14 MB) and

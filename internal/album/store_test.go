@@ -208,7 +208,7 @@ func TestUpgradeTitles(t *testing.T) {
 		}
 		got := get(t, s, tr.ID)
 		a, b := got.Moment("a"), got.Moment("b")
-		if a.Title != "Morning in Marrakesh" || a.TitleSource != album.TitleAuto || b.Title != "Breakfast" || b.TitleSource != album.TitleUser {
+		if a.Title != "Morning in Marrakech" || a.TitleSource != album.TitleAuto || b.Title != "Breakfast" || b.TitleSource != album.TitleUser {
 			t.Fatalf("%+v %+v", a, b)
 		}
 	}

@@ -11,9 +11,9 @@ func TestLookup(t *testing.T) {
 		lat, lng      float64
 		name, country string // "" = nothing there
 	}{
-		{"Jemaa el-Fnaa", 31.6258, -7.9891, "Marrakesh", "Morocco"},
-		{"Menara gardens", 31.6138, -8.0217, "Marrakesh", "Morocco"},
-		{"Merzouga, too small for the list", 31.0995, -4.0127, "", ""},
+		{"Jemaa el-Fnaa", 31.6258, -7.9891, "Marrakech", "Morocco"},
+		{"Menara gardens", 31.6138, -8.0217, "Marrakech", "Morocco"},
+		{"Merzouga, entered by hand", 31.0995, -4.0127, "Merzouga", "Morocco"},
 		{"central Lisbon", 38.7100, -9.1366, "Lisbon", "Portugal"},
 		{"Belém", 38.6972, -9.2064, "Lisbon", "Portugal"},
 		{"Sintra", 38.7979, -9.3904, "Sintra", "Portugal"},

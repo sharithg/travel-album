@@ -18,6 +18,36 @@ func titled(t Trip) (out []string) {
 	return out
 }
 
+// Old titles of a moment in no known place take the current generic form.
+func TestRetitleWithoutPlace(t *testing.T) {
+	moment := func(id, at, title string) Moment {
+		return Moment{ID: id, Day: "2026-05-12", Time: at, Title: title}
+	}
+	tr := Trip{Moments: []Moment{
+		moment("a", "09:00", "Tuesday morning"),
+		moment("b", "10:00", "Photos at 10:00"),
+		moment("c", "11:00", "Photos at 11:00"),
+		moment("d", "15:00", "Photos at 15:00"),
+		moment("e", "", "Photos from Tue 12"),
+		moment("f", "", "Photos from Tue 12"),
+		moment("g", "", "Photos from the souk"),
+	}}
+	tr.retitle()
+	for id, want := range map[string]string{
+		"a": "Tuesday morning",
+		"b": "More of Tuesday morning",
+		"c": "Tuesday morning, 11:00",
+		"d": "Tuesday afternoon",
+		"e": "From Tuesday",
+		"f": "More of From Tuesday",
+		"g": "Photos from the souk",
+	} {
+		if got := tr.Moment(id).Title; got != want {
+			t.Errorf("%s: %q, want %q", id, got, want)
+		}
+	}
+}
+
 // Times are minutes after 08:00 on Tuesday 12 May 2026.
 func TestPlaceTitles(t *testing.T) {
 	var tr Trip
@@ -30,10 +60,10 @@ func TestPlaceTitles(t *testing.T) {
 	at(&tr, "g", 840, ouarzazate...) // 22:00
 	tr.Build()
 	want := []string{
-		"Morning in Marrakesh",
-		"Later that morning in Marrakesh",
-		"More of the morning in Marrakesh",
-		"Afternoon in Marrakesh",
+		"Morning in Marrakech",
+		"Later that morning in Marrakech",
+		"More of the morning in Marrakech",
+		"Afternoon in Marrakech",
 		"Tuesday evening",
 		"More of Tuesday evening",
 		"Night in Ouarzazate",
@@ -47,7 +77,7 @@ func TestPlaceTitles(t *testing.T) {
 		}
 	}
 	first := tr.OrderedMoments()[0]
-	if first.Place.City != "Marrakesh" || first.Place.Name != "" || first.Short() != "Morning" {
+	if first.Place.City != "Marrakech" || first.Place.Name != "" || first.Short() != "Morning" {
 		t.Errorf("%+v", first)
 	}
 }
@@ -60,7 +90,7 @@ func TestJourneyTitle(t *testing.T) {
 	// Photos taken on the move, so that they stay one moment.
 	g := tr.Photos
 	m := Moment{ID: "x", Day: "2026-05-12", Time: "08:00"}
-	if title, _ := tr.placeTitle(m, g); title != "From Marrakesh to Ouarzazate" {
+	if title, _ := tr.placeTitle(m, g); title != "From Marrakech to Ouarzazate" {
 		t.Error(title)
 	}
 	// A position a person chose wins over the photos'.
@@ -100,13 +130,13 @@ func TestRetitle(t *testing.T) {
 	tr := Trip{Moments: append(append(append([]Moment{}, old...), near...), nowhere, mine)}
 	tr.retitle()
 	for id, want := range map[string]string{
-		"a": "Morning in Marrakesh",
-		"b": "Later that morning in Marrakesh",
-		"c": "More of the morning in Marrakesh",
-		"d": "Tuesday in Marrakesh",
-		"e": "Tuesday in Marrakesh",
+		"a": "Morning in Marrakech",
+		"b": "Later that morning in Marrakech",
+		"c": "More of the morning in Marrakech",
+		"d": "Tuesday in Marrakech",
+		"e": "Tuesday in Marrakech",
 	} {
-		if m := tr.Moment(id); m.Title != want && id != "e" || m.TitleSource != TitleAuto || m.Place.City != "Marrakesh" {
+		if m := tr.Moment(id); m.Title != want && id != "e" || m.TitleSource != TitleAuto || m.Place.City != "Marrakech" {
 			t.Errorf("%s: %q %q %q", id, m.Title, m.TitleSource, m.Place.City)
 		}
 	}

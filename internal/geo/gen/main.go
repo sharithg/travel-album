@@ -36,9 +36,41 @@ const (
 	manyNames = 10
 )
 
-// corrections are positions GeoNames has wrong, by geonameid.
-var corrections = map[int][2]float64{
-	2262912: {38.80097, -9.37826}, // Sintra, Portugal: 36 km south in the dump
+// corrections overrides, by geonameid, what GeoNames has: a name that differs
+// from the usual English one, or a wrong position. Only clear cases belong here.
+var corrections = map[int]struct {
+	name     string // "" = as in the dump
+	lat, lng float64
+}{
+	2262912: {lat: 38.80097, lng: -9.37826}, // Sintra, Portugal: 36 km south in the dump
+
+	2542997: {name: "Marrakech"},     // Marrakesh
+	2548885: {name: "Fez"},           // Fes, Morocco
+	2886242: {name: "Cologne"},       // Köln
+	2925533: {name: "Frankfurt"},     // Frankfurt am Main
+	2910831: {name: "Hanover"},       // Hannover
+	2800931: {name: "Bruges"},        // Brugge
+	2797656: {name: "Ghent"},         // Gent
+	2795100: {name: "Ypres"},         // Ieper
+	2659811: {name: "Lucerne"},       // Luzern
+	2510911: {name: "Seville"},       // Sevilla, Spain
+	3110044: {name: "San Sebastián"}, // Donostia / San Sebastián
+	261745:  {name: "Heraklion"},     // Irákleion
+	252920:  {name: "Fira"},          // Firá
+	256344:  {name: "Oia"},           // Oía
+	359792:  {name: "Aswan"},         // Aswān
+	246008:  {name: "Wadi Musa"},     // Wādī Mūsá, by Petra
+	1513604: {name: "Khiva"},         // Xiva
+	1607532: {name: "Ayutthaya"},     // Phra Nakhon Si Ayutthaya
+	3935636: {name: "Machu Picchu"},  // Machupicchu
+}
+
+// villages are places travellers visit that the cities500 dump leaves out,
+// entered by hand. Each replaces any record of the same geonameid.
+var villages = []place{
+	// Position as in GeoNames' MA dump, checked against
+	// https://en.wikipedia.org/wiki/Merzouga (31.09917, -4.01167).
+	{id: 2542444, lat: 31.09914, lng: -4.01304, pop: 500, country: "MA", name: "Merzouga"},
 }
 
 type place struct {
@@ -98,14 +130,16 @@ func main() {
 		if pop < minPeople && !strings.HasPrefix(f[7], "PPLA") && f[7] != "PPLC" && strings.Count(f[3], ",")+1 < manyNames {
 			return
 		}
-		if c, ok := corrections[id]; ok {
-			lat, lng = c[0], c[1]
+		if slices.ContainsFunc(villages, func(v place) bool { return v.id == id }) {
+			return
 		}
 		places = append(places, place{id, lat, lng, max(pop, 0), f[8], f[1]})
 	})
 	if err != nil {
 		log.Fatal(err)
 	}
+
+	places = append(places, villages...)
 
 	// English names: the preferred one, if GeoNames marks one.
 	wanted := make(map[int]int, len(places))
@@ -132,6 +166,23 @@ func main() {
 	}
 	for i, name := range english {
 		places[i].name = name
+	}
+
+	for i, p := range places {
+		c, ok := corrections[p.id]
+		if !ok {
+			continue
+		}
+		if c.name != "" {
+			places[i].name = c.name
+		}
+		if c.lat != 0 || c.lng != 0 {
+			places[i].lat, places[i].lng = c.lat, c.lng
+		}
+		delete(corrections, p.id)
+	}
+	for id := range corrections {
+		log.Printf("correction for %d matches no place", id)
 	}
 
 	names := map[string]string{}

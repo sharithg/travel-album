@@ -2,6 +2,7 @@ package album
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -169,9 +170,31 @@ func generated(m Moment) bool {
 	return title == want
 }
 
+// genericTitle replaces a title of the oldest style, for a moment in no known
+// place, with the one the app would give it now.
+func (t Trip) genericTitle(m Moment) (title, short string, ok bool) {
+	d, err := time.Parse(DateLayout, m.Day)
+	if err != nil || !strings.HasPrefix(m.Title, "Photos ") {
+		return "", "", false
+	}
+	title, short = "From "+d.Weekday().String(), d.Weekday().String()
+	if at, err := time.Parse(TimeLayout, m.Time); err == nil {
+		title, short = autoTitle(d.Weekday(), at)
+	}
+	titles := []string{title, "More of " + title}
+	if m.Time != "" {
+		titles = append(titles, title+", "+m.Time)
+	}
+	// Only untimed moments, or several of one minute, get as far as a number.
+	for n := 2; n <= len(t.Moments)+1; n++ {
+		titles = append(titles, fmt.Sprintf("%s (%d)", title, n))
+	}
+	return t.pick(m, titles), short, true
+}
+
 // retitle decides who wrote each title that has no record of it. One the app
-// certainly made is renamed after its place, if that is known; any other is a
-// person's and stays.
+// certainly made is renamed after its place, if that is known, or else brought
+// up to the current style; any other is a person's and stays.
 func (t *Trip) retitle() {
 	var order []int
 	for i, m := range t.Moments {
@@ -193,6 +216,12 @@ func (t *Trip) retitle() {
 		photos := t.MomentPhotos(m.ID)
 		title, ok := t.placeTitle(*m, photos)
 		if !ok {
+			if title, short, ok := t.genericTitle(*m); ok {
+				m.Title = title
+				if m.ShortTitle == "" {
+					m.ShortTitle = short
+				}
+			}
 			continue
 		}
 		m.Title = title
