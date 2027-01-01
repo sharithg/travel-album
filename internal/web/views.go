@@ -13,6 +13,7 @@ type Page struct {
 	Title  string // document title
 	Name   string // page key: names the template, CSS and JS files
 	Script bool   // static/js/<Name>.js exists
+	Map    bool   // the page loads the live map and its wider security policy
 }
 
 // TripLinks is the trip header shared by the trip screens.
@@ -27,6 +28,8 @@ type TripLinks struct {
 	PlayURL                     string // phone slideshow
 	AddMomentURL                string
 	ThemeURL                    string
+	DriveURL                    string
+	AddPhotosURL                string
 }
 
 // Option is a select option, radio or toggle button.
@@ -71,6 +74,7 @@ type NewTripView struct {
 	Error           string
 	Accept          string // file input accept attribute
 	MaxFiles        int
+	Drive           bool // Google Drive is set up
 }
 
 // ---- import ----
@@ -93,6 +97,7 @@ type ImportDay struct {
 	More      int           // Count minus len(Thumbs)
 	MoreLabel string        // "See all photos from Tue 12 May"
 	Photos    []ImportPhoto // every stored photo of the day, for moving
+	ListURL   string        // set instead of Photos when there are too many
 }
 
 // ImportView is GET /trips/{trip}/import.
@@ -105,6 +110,8 @@ type ImportView struct {
 	UndatedCount   int
 	UndatedHeading string // "6 photos have no date"
 	Undated        []ImportPhoto
+	UndatedURL     string // set when there are too many to move on this page
+	Notice         string // what was just added
 	Days           []ImportDay
 	DayOptions     []Option // existing days: Value date, Label "Tue 12 May"
 	AssignURL      string   // POST: photo (repeated) + day or newday; or day_<photoID>
@@ -200,6 +207,7 @@ type MomentForm struct {
 	Tip      string // tip
 	Alt      string // alt
 	Lat, Lng string // lat, lng
+	Pin      string // pin: set by the map picker when a position is chosen
 }
 
 // EditPhoto is a photo of the moment; choose the cover with input "cover".
@@ -241,6 +249,28 @@ type MomentView struct {
 	HasMap      bool     // Mini is set
 	Mini        MiniMap
 	Accept      string
+	Near        string // "lat,lng" the picker opens at when there is no position
+	PrevPhotos  string // pages of a moment with many photos
+	NextPhotos  string
+}
+
+// ---- photos ----
+
+// PhotosView is GET /trips/{trip}/import/photos?day=&page=: one day's photos, or
+// those with none, a page at a time.
+type PhotosView struct {
+	Page
+	Trip       TripLinks
+	Heading    string
+	Summary    string // "49 to 96 of 3000 photos"
+	Day        string // "" = undated
+	Photos     []ImportPhoto
+	First      int // number of the first photo shown, less one
+	DayOptions []Option
+	AssignURL  string
+	Self       string // this page, to come back to
+	PrevURL    string
+	NextURL    string
 }
 
 // ---- opener ----
@@ -293,6 +323,8 @@ type Slide struct {
 	HasPin     bool        `json:"hasPin"`
 	MapX       int         `json:"mapX"`
 	MapY       int         `json:"mapY"`
+	Lat        *float64    `json:"lat,omitempty"` // live map; both or neither
+	Lng        *float64    `json:"lng,omitempty"`
 }
 
 // SlideDay is one day on the slideshow timeline.

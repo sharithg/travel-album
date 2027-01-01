@@ -63,7 +63,11 @@ if (player) {
     history.replaceState(null, '', url(s));
     reveal();
     preload();
+    document.dispatchEvent(new CustomEvent('album:slide', { detail: i }));
   }
+
+  // The map (map.js) asks for a moment.
+  document.addEventListener('album:goto', (e) => go(e.detail));
 
   function onClick(el, target) {
     el.addEventListener('click', (e) => {
@@ -78,9 +82,11 @@ if (player) {
 
   document.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    // The open map has the keyboard; its Escape only closes it.
+    if (document.querySelector('dialog[open]')) return;
     if (e.key === 'ArrowLeft') go(current - 1);
     else if (e.key === 'ArrowRight') go(current + 1);
-    else if (e.key === 'Escape') location.href = $('.close').href;
+    else if (e.key === 'Escape' && !e.repeat) location.href = $('.close').href;
     else return;
     e.preventDefault();
   });

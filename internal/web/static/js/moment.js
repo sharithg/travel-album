@@ -33,6 +33,30 @@ function update() {
 input.addEventListener('change', update);
 window.addEventListener('pageshow', update);
 
+// Further photos of a large moment are added to the grid, keeping what has been
+// typed. Without this the link opens them as a page.
+const more = document.querySelector('.photo-pages .next');
+more?.addEventListener('click', async (e) => {
+  e.preventDefault();
+  more.setAttribute('aria-busy', 'true');
+  try {
+    const response = await fetch(more.href);
+    if (!response.ok) throw new Error(response.status);
+    const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+    for (const tile of page.querySelectorAll('.photos label.photo')) {
+      tile.querySelector('input').checked = false;
+      grid.insertBefore(document.adoptNode(tile), add);
+    }
+    const next = page.querySelector('.photo-pages .next');
+    if (next) more.href = next.href;
+    else more.remove();
+  } catch {
+    location.assign(more.href);
+  } finally {
+    more.removeAttribute('aria-busy');
+  }
+});
+
 // A field in the closed place panel must be visible to report a problem.
 form.addEventListener('invalid', (e) => {
   const panel = e.target.closest('details');

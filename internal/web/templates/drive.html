@@ -1,0 +1,61 @@
+{{define "content"}}
+<main class="screen">
+<a class="up" href="{{.Trip.TimelineURL}}">{{template "icon-prev"}}{{.Trip.Name}}</a>
+<h1>Google Drive</h1>
+{{template "drive-notice" .Drive}}
+{{if .Drive.Unavailable}}
+<section class="card">
+<h2>Not set up yet</h2>
+<p>{{.Drive.Unavailable}}</p>
+<p>The README explains how to get these from Google.</p>
+</section>
+{{else if not .Drive.Connected}}
+<section class="card">
+<h2>Connect first</h2>
+<p>The album asks to read your Drive. It never changes or deletes anything there.</p>
+<a class="btn btn-primary" href="{{.Drive.ConnectURL}}">Connect Google Drive</a>
+</section>
+{{else}}
+<p class="small">Signed in as <strong>{{if .Drive.Email}}{{.Drive.Email}}{{else}}a Google account{{end}}</strong>. <a href="/drive">Manage</a></p>
+{{end}}
+
+{{if .Linked}}
+<section class="card sync" data-status="{{.Status}}" data-running="{{.Sync.Running}}" aria-labelledby="folder-h">
+<h2 id="folder-h">{{if .Folder}}{{.Folder}}{{else}}Linked folder{{end}}</h2>
+<p class="small"><a href="{{.FolderLink}}" target="_blank" rel="noopener noreferrer">Open in Drive</a>. Subfolders are included.</p>
+<p class="state" role="status">{{.Sync.Label}}</p>
+<progress max="{{.Sync.Found}}" value="{{.Sync.Done}}" aria-label="Photos copied"{{if not (and .Sync.Running .Sync.Found)}} hidden{{end}}></progress>
+<dl>
+<div><dt>Found</dt><dd data-count="found">{{.Sync.Found}}</dd></div>
+<div><dt>Added</dt><dd data-count="added">{{.Sync.Added}}</dd></div>
+<div><dt>Already here</dt><dd data-count="present">{{.Sync.Present}}</dd></div>
+<div><dt>Failed</dt><dd data-count="failed">{{.Sync.Failed}}</dd></div>
+<div class="wide"><dt>Skipped</dt><dd data-count="skipped">{{.Sync.Skipped}}</dd></div>
+<div class="wide"><dt>Last synced</dt><dd data-count="last">{{.Sync.Last}}</dd></div>
+</dl>
+{{with .Error}}<p class="notice bad" role="alert">{{.}}</p>{{end}}
+{{if .Failures}}
+<div class="failures">
+<h3>Could not be added</h3>
+<ul>{{range .Failures}}<li><strong>{{.Name}}</strong> {{.Error}}</li>{{end}}</ul>
+{{if .MoreFailed}}<p class="small">And {{.MoreFailed}} more.</p>{{end}}
+<p class="small">They are tried again at the next sync.</p>
+</div>
+{{end}}
+{{if .Drive.Ready}}<form method="post" action="{{.SyncURL}}"><button class="btn btn-primary">Sync now</button></form>{{end}}
+<a class="btn btn-outline" href="{{.Trip.ImportURL}}">Check sorted photos</a>
+<p class="small">New photos are picked up about every 15 minutes while the album is running. Photos deleted in Drive stay here.</p>
+</section>
+<div class="links">
+{{if .Drive.Ready}}<a href="{{.FoldersURL}}">Change folder</a>{{end}}
+<form method="post" action="{{.UnlinkURL}}"><button class="quiet">Unlink folder</button></form>
+</div>
+{{else if .Drive.Ready}}
+<section class="card">
+<h2>No folder yet</h2>
+<p>Choose the Drive folder that holds this trip’s photos.</p>
+<a class="btn btn-primary" href="{{.FoldersURL}}">Choose a folder</a>
+</section>
+{{end}}
+</main>
+{{end}}

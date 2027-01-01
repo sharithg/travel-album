@@ -19,6 +19,8 @@
 </div>
 </div>
 <button class="btn btn-primary save">Import photos</button>
+{{if .Drive}}<button class="btn btn-outline save" name="next" value="drive">Create and choose a Drive folder</button>
+{{else}}<p class="hint drive-hint"><a href="/drive">Syncing from Google Drive is not set up</a></p>{{end}}
 </form>
 </main>
 {{end}}

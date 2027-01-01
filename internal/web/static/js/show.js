@@ -85,6 +85,7 @@
     fit();
     reveal();
     preload();
+    document.dispatchEvent(new CustomEvent('album:slide', { detail: i }));
   };
 
   const go = (k) => {
@@ -116,6 +117,10 @@
     play.textContent = timer ? 'Pause' : 'Play';
   };
 
+  // The map (map.js) asks for a moment, and for autoplay to stop while open.
+  document.addEventListener('album:goto', (e) => move(e.detail));
+  document.addEventListener('album:pause', () => { if (timer) toggle(); });
+
   $('.show-controls').hidden = false;
   play.addEventListener('click', toggle);
   for (const b of document.querySelectorAll('[data-step]')) {
@@ -129,6 +134,8 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    // The open map has the keyboard; its Escape only closes it.
+    if (document.querySelector('dialog[open]')) return;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
       move(i + (e.key === 'ArrowLeft' ? -1 : 1));
@@ -136,7 +143,7 @@
       // A focused button handles Space itself.
       e.preventDefault();
       if (!e.repeat) toggle();
-    } else if (e.key === 'Escape') {
+    } else if (e.key === 'Escape' && !e.repeat) {
       location.href = $('.show-close').href;
     }
   });

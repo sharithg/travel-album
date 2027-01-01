@@ -9,11 +9,12 @@
 <fieldset class="photos{{if not (or .Photos .ExtraPhotos)}} none{{else if not (or .ExtraPhotos (gt (len .Photos) 1))}} single{{end}}">
 <legend class="sr-only">Photos. {{plural .PhotoCount "photo"}}. The one you choose is the cover.</legend>
 {{range .Photos}}
-<label class="tile photo"><input type="radio" name="cover" value="{{.ID}}"{{if .Cover}} checked{{end}} aria-label="Cover: {{.Image.Alt}}"><img src="{{.Image.URL}}" alt="{{.Image.Alt}}"><span class="badge" aria-hidden="true">Cover</span></label>
+<label class="tile photo"><input type="radio" name="cover" value="{{.ID}}"{{if .Cover}} checked{{end}} aria-label="Cover: {{.Image.Alt}}"><img src="{{.Image.Small}}" alt="{{.Image.Alt}}" loading="lazy"><span class="badge" aria-hidden="true">Cover</span></label>
 {{end}}
 {{if .ExtraPhotos}}<div class="tile extra">+{{.ExtraPhotos}}<span class="sr-only"> more photos</span></div>{{end}}
 <label class="tile add"><span>Add photos</span><input type="file" name="photos" accept="{{.Accept}}" multiple></label>
 </fieldset>
+{{if or .PrevPhotos .NextPhotos}}<nav class="photo-pages" aria-label="More photos of this moment">{{with .PrevPhotos}}<a href="{{.}}">Earlier photos</a>{{end}}{{with .NextPhotos}}<a class="next" href="{{.}}">More photos</a>{{end}}</nav>{{end}}
 <p class="chosen" role="status"></p>
 <div class="pair">
 <div><label class="field-label" for="title">Title</label><input class="field" id="title" name="title" value="{{.Form.Title}}" maxlength="200" required></div>
@@ -42,7 +43,24 @@
 <fieldset class="category"><legend class="field-label">Category</legend>
 <div class="choices two">{{range .Categories}}<label><input type="radio" name="category" value="{{.Value}}"{{if .Selected}} checked{{end}}><span>{{.Label}}</span></label>{{end}}</div>
 </fieldset>
-{{if .HasMap}}<p class="hint">Changing the place removes the pin from the map.</p>{{end}}
+<div class="pos">
+<div><label class="field-label" for="lat">Latitude</label><input class="field" id="lat" name="lat" value="{{.Form.Lat}}" inputmode="text" autocomplete="off" maxlength="24"></div>
+<div><label class="field-label" for="lng">Longitude</label><input class="field" id="lng" name="lng" value="{{.Form.Lng}}" inputmode="text" autocomplete="off" maxlength="24"></div>
+</div>
+<input type="hidden" name="pin" id="pin" value="{{.Form.Pin}}">
+<div class="picker" data-near="{{.Near}}" hidden>
+<div class="picker-actions">
+<button type="button" class="btn btn-outline picker-open" aria-expanded="false">Set on map</button>
+<button type="button" class="picker-clear">Clear position</button>
+</div>
+<div class="picker-box" hidden>
+<div class="picker-map"></div>
+<p class="hint picker-help">Tap the map or drag the pin.</p>
+<button type="button" class="picker-centre">Put the pin in the middle of the map</button>
+</div>
+<p class="hint picker-status" role="status"></p>
+</div>
+<p class="hint">Changing the place removes the position unless you set one in the same save.</p>
 </div>
 </details>
 <div class="verdict"><fieldset><legend class="field-label">Would you recommend it?</legend>

@@ -1,0 +1,28 @@
+{{define "content"}}
+<main class="screen">
+<a class="up" href="{{.Trip.ImportURL}}">{{template "icon-prev"}}Sorted photos</a>
+<div>
+<h1>{{.Heading}}</h1>
+<p class="intro">{{.Summary}}</p>
+</div>
+<form method="post" action="{{.AssignURL}}">
+<input type="hidden" name="back" value="{{.Self}}">
+<button type="button" class="select-all" hidden>Tick all on this page</button>
+<ul class="rows">
+{{range $i, $p := .Photos}}
+<li>
+<label class="pick"><input type="checkbox" name="photo" value="{{$p.ID}}" aria-label="Include {{$p.Image.Alt}}, photo {{add $.First (add $i 1)}}"><img src="{{$p.Image.Small}}" alt="{{$p.Image.Alt}}" loading="lazy" style="object-position: {{$p.Image.Position}}"></label>
+<label class="where"><span>Photo {{add $.First (add $i 1)}}{{with $p.Time}}, {{.}}{{end}}</span>
+<select name="day_{{$p.ID}}">{{if $.Day}}<option value="">Keep on this day</option>{{else}}<option value="">Choose a day</option>{{end}}{{range $.DayOptions}}<option value="{{.Value}}">{{if $.Day}}Move to {{end}}{{.Label}}</option>{{end}}{{if $.Day}}<option value="none">Remove the date</option>{{end}}</select>
+</label>
+</li>
+{{end}}
+</ul>
+<div class="foot">
+<label class="newday"><span>Another date, for ticked photos</span><input type="date" name="newday"></label>
+<button class="btn btn-primary">Move photos</button>
+</div>
+</form>
+{{if or .PrevURL .NextURL}}<nav class="pages" aria-label="Pages">{{with .PrevURL}}<a class="btn btn-outline" href="{{.}}">Previous</a>{{end}}{{with .NextURL}}<a class="btn btn-outline next" href="{{.}}">Next</a>{{end}}</nav>{{end}}
+</main>
+{{end}}

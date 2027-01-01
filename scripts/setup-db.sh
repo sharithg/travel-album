@@ -1,6 +1,6 @@
 #!/bin/sh
 # Creates the travel_album role and database on the already running Postgres
-# server, writes .env and adds any missing MinIO settings to it. Safe to run
+# server, writes .env and adds any missing MinIO settings and TOKEN_KEY. Safe to run
 # again; it never changes a line already in .env. It touches nothing else there, and
 # stops rather than change a role or database it did not create.
 set -eu
@@ -86,3 +86,5 @@ add S3_SECRET_ACCESS_KEY "$minio_password"
 add TEST_S3_ENDPOINT http://localhost:9000
 add TEST_S3_ACCESS_KEY_ID "$minio_user"
 add TEST_S3_SECRET_ACCESS_KEY "$minio_password"
+# Encrypts the stored Google Drive token.
+add TOKEN_KEY "$(openssl rand -base64 32)"

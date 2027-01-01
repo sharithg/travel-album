@@ -57,6 +57,7 @@ var Categories = []Category{CategoryFood, CategorySights}
 type Photo struct {
 	ID             string
 	URL            string
+	Thumb          string // small copy for grids; "" means use URL
 	Alt            string
 	ObjectPosition string
 	TakenAt        *time.Time // camera wall-clock time, held as UTC
@@ -64,6 +65,14 @@ type Photo struct {
 	Lng            *float64
 	Day            string // DateLayout; "" = undated
 	MomentID       string // "" = not yet in a moment
+}
+
+// Small is the picture to use on grids and small tiles.
+func (p Photo) Small() string {
+	if p.Thumb != "" {
+		return p.Thumb
+	}
+	return p.URL
 }
 
 // Place is where a moment happened.
@@ -135,6 +144,15 @@ type Image struct {
 	URL      string
 	Alt      string
 	Position string
+	Thumb    string `json:",omitempty"` // small copy; "" means use URL
+}
+
+// Small is the picture to use on grids and small tiles.
+func (i Image) Small() string {
+	if i.Thumb != "" {
+		return i.Thumb
+	}
+	return i.URL
 }
 
 // MapCity is a labelled dot on the opener map (viewBox -20 -6 200 345).
@@ -288,7 +306,7 @@ func (t Trip) MomentCover(m Moment) (Image, bool) {
 	if alt == "" {
 		alt = m.Title
 	}
-	return Image{URL: p.URL, Alt: alt, Position: m.ObjectPosition}, true
+	return Image{URL: p.URL, Alt: alt, Position: m.ObjectPosition, Thumb: p.Thumb}, true
 }
 
 // CoverImage is the trip cover, falling back to the first photo.
@@ -297,7 +315,7 @@ func (t Trip) CoverImage() (Image, bool) {
 		return t.Cover, true
 	}
 	if len(t.Photos) > 0 {
-		return Image{URL: t.Photos[0].URL, Alt: "Photo from " + t.Name}, true
+		return Image{URL: t.Photos[0].URL, Alt: "Photo from " + t.Name, Thumb: t.Photos[0].Thumb}, true
 	}
 	return Image{}, false
 }

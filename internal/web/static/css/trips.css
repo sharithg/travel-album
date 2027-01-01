@@ -25,6 +25,8 @@ h2 { font-size: 22px; line-height: 1.15; }
 .featured .about p { margin-top: 4px; font-size: 16px; }
 .empty { background: var(--white); border-radius: 18px; padding: 24px 20px; }
 .empty p { margin-top: 8px; color: var(--muted); line-height: 1.4; }
+.more-links { text-align: center; font-weight: 700; }
+.more-links a { display: inline-block; padding: 12px; }
 @media (min-width: 820px) {
   .screen { max-width: 880px; }
   .trips { grid-template-columns: repeat(2, minmax(0, 1fr)); }

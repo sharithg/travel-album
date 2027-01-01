@@ -1,0 +1,48 @@
+{{define "content"}}
+<main class="screen">
+<a class="up" href="{{.BackURL}}">{{template "icon-prev"}}Back</a>
+<div>
+<h1>Choose a folder</h1>
+<p class="intro">For {{.Trip.Name}}. Photos in its subfolders are included.</p>
+</div>
+{{template "drive-notice" .Drive}}
+{{if not .Drive.Ready}}
+{{if .Drive.Unavailable}}<section class="card"><h2>Not set up yet</h2><p>{{.Drive.Unavailable}}</p></section>
+{{else if not .Drive.Connected}}<section class="card"><h2>Connect first</h2><p>The album asks to read your Drive. It never changes or deletes anything there.</p><a class="btn btn-primary" href="{{.Drive.ConnectURL}}">Connect Google Drive</a></section>{{end}}
+{{else}}
+<p class="small">Signed in as <strong>{{if .Drive.Email}}{{.Drive.Email}}{{else}}a Google account{{end}}</strong>. <a href="/drive">Change</a></p>
+<nav class="tabs" aria-label="Where to look">{{range .Tabs}}<a href="{{.URL}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+<form class="find" method="get" action="/drive/folders" role="search">
+<input type="hidden" name="trip" value="{{.HiddenTripID}}">
+<label class="sr-only" for="q">Search folders by name</label>
+<input class="field" id="q" type="search" name="q" value="{{.Search}}" placeholder="Search folders by name" maxlength="100">
+<button class="btn btn-outline">Search</button>
+</form>
+{{if .Crumbs}}<nav class="crumbs" aria-label="Breadcrumbs"><ol>{{range .Crumbs}}<li><a href="{{.URL}}">{{.Label}}</a></li>{{end}}{{with .Current}}<li aria-current="page">{{.Name}}</li>{{end}}</ol></nav>{{end}}
+{{with .Error}}<p class="notice bad" role="alert">{{.}}</p>{{end}}
+{{with .Current}}
+<form method="post" action="{{$.LinkURL}}">
+<input type="hidden" name="folder" value="{{.ID}}"><input type="hidden" name="rk" value="{{.ResourceKey}}">
+<button class="btn btn-primary use-current">Use “{{.Name}}”</button>
+</form>
+{{end}}
+{{if .Folders}}
+<ul class="folders">
+{{range .Folders}}
+<li>
+<a href="{{.URL}}">{{template "icon-folder"}}<span>{{.Name}}</span></a>
+<form method="post" action="{{$.LinkURL}}"><input type="hidden" name="folder" value="{{.ID}}"><input type="hidden" name="rk" value="{{.ResourceKey}}"><button class="use" aria-label="Use {{.Name}}">Use</button></form>
+</li>
+{{end}}
+</ul>
+{{else}}{{with .Empty}}<p class="small">{{.}}</p>{{end}}{{end}}
+{{with .NextURL}}<a class="btn btn-outline" href="{{.}}">More folders</a>{{end}}
+<form class="paste" method="post" action="{{.LinkURL}}">
+<label class="field-label" for="link">Or paste a folder link</label>
+<input class="field" id="link" name="link" inputmode="url" autocomplete="off" placeholder="https://drive.google.com/drive/folders/…" required maxlength="500">
+<button class="btn btn-outline">Use this link</button>
+</form>
+{{end}}
+</main>
+{{end}}
+{{define "icon-folder"}}<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6H9L11 8.5H21V19H3Z"/></svg>{{end}}

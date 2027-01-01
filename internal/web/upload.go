@@ -14,6 +14,7 @@ import (
 
 	"travel-album/internal/album"
 	"travel-album/internal/blob"
+	"travel-album/internal/intake"
 )
 
 // Upload limits. Tests lower maxRequest.
@@ -25,8 +26,6 @@ var (
 
 // acceptTypes is the file input's accept attribute.
 const acceptTypes = "image/jpeg,image/png,image/webp,image/gif"
-
-var imageExt = map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}
 
 // parseForm caps the body and parses a urlencoded or multipart form. The caller
 // must run the returned cleanup.
@@ -74,71 +73,67 @@ func formFiles(r *http.Request, field string) []*multipart.FileHeader {
 	return out
 }
 
-func sniff(h *multipart.FileHeader) (string, error) {
+// sniff checks that a file is a kind of picture the app shows.
+func sniff(h *multipart.FileHeader) error {
 	f, err := h.Open()
 	if err != nil {
-		return "", err
+		return err
 	}
 	defer f.Close()
 	head := make([]byte, 512)
 	n, err := io.ReadFull(f, head)
 	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
-		return "", err
+		return err
 	}
-	ext, ok := imageExt[http.DetectContentType(head[:n])]
-	if !ok {
-		return "", badRequest("only JPEG, PNG, WebP and GIF images can be added")
+	if intake.Ext(head[:n]) == "" {
+		return badRequest("only JPEG, PNG, WebP and GIF images can be added")
 	}
-	return ext, nil
+	return nil
 }
 
-// exifHead is how much of a file is searched for its date and position, which
-// cameras put at the start.
-const exifHead = 1 << 20
-
-// savePhotos validates every file before writing any, then streams them to
-// storage under server-chosen names. On error nothing is left behind.
+// savePhotos validates every file before writing any, then adds them one at a
+// time. On error nothing is left behind. The caller records the returned photos.
 func (s *server) savePhotos(ctx context.Context, files []*multipart.FileHeader) (photos []album.Photo, err error) {
 	if len(files) > maxFiles {
 		return nil, badRequest("too many files at once")
 	}
-	exts := make([]string, len(files))
-	for i, h := range files {
+	for _, h := range files {
 		if h.Size > maxFile {
 			return nil, badRequest("each photo must be 25 MB or smaller")
 		}
-		if exts[i], err = sniff(h); err != nil {
+		if err := sniff(h); err != nil {
 			return nil, err
 		}
 	}
-	for i, h := range files {
-		name := album.NewID() + exts[i]
-		// Listed before writing: a failed write may still have stored it.
-		photos = append(photos, album.Photo{ID: album.NewID(), URL: "/uploads/" + name})
-		if err := s.savePhoto(ctx, h, name, &photos[i]); err != nil {
-			s.removePhotos(ctx, photos)
+	for _, h := range files {
+		p, out, err := s.savePhoto(ctx, h)
+		switch {
+		case err != nil:
+			s.removePhotos(ctx, append(photos, p))
 			return nil, fmt.Errorf("store upload: %w", err)
+		case !out.Added():
+			s.removePhotos(ctx, []album.Photo{p})
+		default:
+			photos = append(photos, p)
 		}
 	}
 	return photos, nil
 }
 
-func (s *server) savePhoto(ctx context.Context, h *multipart.FileHeader, name string, p *album.Photo) error {
+// savePhoto stores one upload. Its row is written with the rest of the form.
+func (s *server) savePhoto(ctx context.Context, h *multipart.FileHeader) (album.Photo, intake.Outcome, error) {
 	f, err := h.Open()
 	if err != nil {
-		return err
+		return album.Photo{}, intake.Outcome{}, err
 	}
 	defer f.Close()
-	head := make([]byte, min(h.Size, exifHead))
-	if _, err := io.ReadFull(f, head); err != nil {
-		return err
+	data, err := io.ReadAll(f)
+	if err != nil {
+		return album.Photo{}, intake.Outcome{}, err
 	}
-	x := album.ReadExif(head)
-	p.TakenAt, p.Lat, p.Lng = x.TakenAt, x.Lat, x.Lng
-	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		return err
-	}
-	return s.blobs.Put(ctx, name, f, h.Size, blob.ContentType(name))
+	return intake.Add(ctx, s.blobs, intake.Image{Data: data}, func(context.Context, album.Photo) (intake.Outcome, error) {
+		return intake.Outcome{}, nil
+	})
 }
 
 // removePhotos deletes the objects of photos that no row refers to. It carries
@@ -147,9 +142,11 @@ func (s *server) removePhotos(ctx context.Context, ps []album.Photo) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
 	defer cancel()
 	for _, p := range ps {
-		if name, ok := strings.CutPrefix(p.URL, "/uploads/"); ok && blob.ValidName(name) {
-			if err := s.blobs.Delete(ctx, name); err != nil {
-				log.Printf("left unused object %s: %v", name, err)
+		for _, u := range []string{p.URL, p.Thumb} {
+			if name, ok := strings.CutPrefix(u, "/uploads/"); ok && blob.ValidName(name) {
+				if err := s.blobs.Delete(ctx, name); err != nil {
+					log.Printf("left unused object %s: %v", name, err)
+				}
 			}
 		}
 	}

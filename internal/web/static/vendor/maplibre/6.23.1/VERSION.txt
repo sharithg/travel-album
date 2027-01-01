@@ -1,0 +1,9 @@
+MapLibre GL JS 6.23.1, unmodified.
+
+Source: https://github.com/maplibre/maplibre-gl-js/releases/download/v6.23.1/dist.zip
+SHA-256 of dist.zip: d53d30e7a87847a9a68e9ec5fe6cdfe23e9432bd73c6c4e4612366f905b19acd
+LICENSE.txt is from the v6.23.1 tag. SHA256SUMS lists the files kept here.
+
+Version 6 ships ES modules only; the worker is a separate same-origin file, so
+the page needs no blob: or eval allowance. To update, add a new version
+directory and change the path in static/js/map-lib.js and internal/web/map.go.

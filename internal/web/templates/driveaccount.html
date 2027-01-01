@@ -1,0 +1,40 @@
+{{define "content"}}
+<main class="screen">
+<a class="up" href="/">{{template "icon-prev"}}My trips</a>
+<h1>Google Drive</h1>
+{{template "drive-notice" .Drive}}
+{{if .Drive.Unavailable}}
+<section class="card">
+<h2>Not set up yet</h2>
+<p>{{.Drive.Unavailable}}</p>
+<p>The README explains how to get these from Google. The rest of the album works without them.</p>
+</section>
+{{else if not .Drive.Connected}}
+<section class="card">
+<h2>Sync photos from a folder</h2>
+<p>Link each trip to a Drive folder. Screen-size copies of its photos are kept here, and new ones arrive by themselves.</p>
+<p>The album can only read your Drive. It never changes or deletes anything there.</p>
+<a class="btn btn-primary" href="{{.Drive.ConnectURL}}">Connect Google Drive</a>
+</section>
+{{else}}
+<section class="card">
+<h2>Connected</h2>
+<p class="account">{{if .Drive.Email}}{{.Drive.Email}}{{else}}A Google account{{end}}</p>
+<p class="small">Since {{.Drive.Since}}. Read-only access.</p>
+<a class="btn btn-outline" href="{{.Drive.ConnectURL}}">{{if .Drive.NeedsAgain}}Reconnect{{else}}Use another account{{end}}</a>
+<form method="post" action="/drive/disconnect"><button class="quiet">Disconnect</button></form>
+<p class="small">Disconnecting keeps the photos already synced.</p>
+</section>
+{{end}}
+{{if .Trips}}
+<section aria-labelledby="linked-h">
+<h2 id="linked-h">Linked trips</h2>
+<ul class="list">
+{{range .Trips}}<li><a href="{{.URL}}"><strong>{{.Name}}</strong><span>{{.Folder}}</span><span>{{.Label}}</span></a></li>{{end}}
+</ul>
+</section>
+{{else if .Drive.Connected}}
+<p class="small">Open a trip and choose <strong>Drive</strong> to link a folder to it.</p>
+{{end}}
+</main>
+{{end}}

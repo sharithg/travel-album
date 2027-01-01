@@ -17,15 +17,22 @@ A travel photo album: import photos, sort them into days, build a timeline, and 
 - Use the Postgres server that is already running locally (container `flashcards-postgres-1`, port 5432) with our own `travel_album` database and role. Do not add a Postgres service. That server belongs to another project: never touch its other databases, settings or container.
 - Uploaded photos live in S3-compatible object storage: MinIO locally, AWS S3 when deployed. Same code for both, chosen by configuration only, using `github.com/minio/minio-go/v7` (approved dependency). The bucket is private and the app serves the images.
 - Docker Compose runs the app and MinIO, with a named volume for MinIO.
+- Maps use MapLibre GL JS (approved; vendored under `static/vendor/`, no CDN or npm) with OpenFreeMap tiles. Only map tile, style and font requests go to OpenFreeMap: never send it photos, names or trip details. Keep the map attribution visible. Pages must still work when the map cannot load.
 - Server-rendered HTML, plain CSS and small vanilla JS files. No Node, bundler or frontend framework.
 
 ## Layout
 
 - `cmd/album/`: entry point and flags
 - `internal/album/`: domain types, Postgres store, embedded SQL migrations, seed data, photo date reading
+- `internal/intake/`: the one function every new photo goes through (form uploads and Drive sync)
+- `internal/drive/`: Google OAuth, Drive API and the sync engine, over `net/http` only; `drivetest/` is a fake Google
 - `internal/web/`: routes, handlers and view models, with embedded `templates/` and `static/`
 - `compose.yaml`, `Dockerfile`: the app and MinIO containers
 - Photo details live in Postgres, image files in object storage. `data/uploads/` is the old location, kept only until its files are imported.
+
+## Google Drive
+
+Read-only sync of one folder per trip. Never log tokens, codes or secrets, and send the access token only to Google hosts. Endpoints are set in code (`drive.Google()`), never by configuration. Tests use `drivetest`: never call Google with the real credentials without the user's consent.
 
 ## Design
 

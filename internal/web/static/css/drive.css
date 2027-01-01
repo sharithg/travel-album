@@ -1,0 +1,57 @@
+.screen { position: relative; max-width: 430px; margin: 0 auto; padding: max(52px, calc(env(safe-area-inset-top) + 48px)) 20px max(28px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; overflow-wrap: anywhere; }
+.up { position: absolute; left: 14px; right: 14px; top: max(4px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 4px; height: 44px; width: max-content; max-width: calc(100% - 28px); padding-right: 8px; overflow: hidden; white-space: nowrap; font-size: 15px; font-weight: 600; color: var(--muted); text-decoration: none; }
+h1 { font-size: 32px; line-height: 1.05; letter-spacing: -0.015em; }
+h2 { font-size: 22px; line-height: 1.15; }
+h3 { margin: 0 0 6px; font-size: 16px; }
+.intro { margin-top: 10px; font-size: 16px; line-height: 1.4; color: var(--muted); }
+.small { font-size: 15px; line-height: 1.4; color: var(--muted); }
+.card { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 18px; background: var(--white); line-height: 1.4; }
+.card .btn, .notice .btn { width: 100%; height: 52px; flex-shrink: 0; }
+.card form { display: flex; flex-direction: column; }
+.account { font-size: 17px; font-weight: 700; }
+.quiet { align-self: center; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--blue); font-size: 15px; font-weight: 700; }
+.notice { padding: 12px 14px; border-radius: 12px; background: var(--tip); font-weight: 600; line-height: 1.4; }
+.notice.bad { border: 2px solid var(--navy); }
+div.notice { display: flex; flex-direction: column; gap: 10px; }
+.list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.list a { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 14px; background: var(--white); color: var(--navy); text-decoration: none; }
+.list span { font-size: 15px; color: var(--muted); }
+
+.state { font-size: 17px; font-weight: 700; }
+progress { width: 100%; height: 12px; border: 0; border-radius: 6px; overflow: hidden; appearance: none; background: var(--tile); }
+progress[hidden] { display: none; }
+progress::-webkit-progress-bar { background: var(--tile); }
+progress::-webkit-progress-value { background: var(--gold); }
+progress::-moz-progress-bar { background: var(--gold); }
+dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+dl div { padding: 10px 12px; border-radius: 12px; background: var(--paper); }
+dl .wide { grid-column: 1 / -1; }
+dt { font-size: 14px; color: var(--muted); }
+dd { margin: 0; font-size: 18px; font-weight: 700; }
+.failures ul { display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+.failures li strong { display: block; }
+.failures p { margin-top: 6px; }
+.links { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 15px; font-weight: 700; }
+.links > a { display: inline-flex; align-items: center; min-height: 44px; }
+.links form { margin-left: auto; }
+
+.tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 26px; background: var(--tile); }
+.tabs a { display: grid; place-items: center; min-height: 44px; padding: 2px 4px; border-radius: 22px; color: var(--navy); font-size: 14px; line-height: 1.15; font-weight: 600; text-align: center; text-decoration: none; }
+.tabs a[aria-current] { background: var(--navy); color: var(--white); font-weight: 700; }
+.field { display: block; width: 100%; min-width: 0; height: 50px; padding: 0 14px; border: 1.5px solid var(--field); border-radius: 12px; background: var(--white); color: var(--navy); font-size: 16px; }
+.field-label { display: block; margin-bottom: 6px; font-size: 15px; font-weight: 600; }
+.find { display: flex; gap: 8px; }
+.find .btn { height: 50px; padding: 0 16px; font-size: 15px; flex-shrink: 0; }
+.crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; font-size: 15px; font-weight: 600; }
+.crumbs li + li::before { content: "/"; margin-right: 6px; color: var(--muted); }
+.crumbs a { display: inline-block; padding: 10px 0; }
+.use-current { width: 100%; height: auto; min-height: 52px; padding: 10px 18px; }
+.folders { display: flex; flex-direction: column; gap: 8px; }
+.folders li { display: flex; align-items: stretch; gap: 8px; padding: 4px 8px 4px 4px; border-radius: 12px; background: var(--white); }
+.folders a { display: flex; flex: 1; min-width: 0; align-items: center; gap: 10px; min-height: 48px; padding: 4px 8px; color: var(--navy); font-weight: 600; text-decoration: none; }
+.folders a .icon { width: 22px; height: 22px; color: var(--blue); }
+.folders a span { min-width: 0; }
+.folders form { display: flex; align-items: center; }
+.use { min-width: 64px; height: 44px; border: 2px solid var(--navy); border-radius: 22px; background: var(--white); font-size: 15px; font-weight: 700; }
+.paste { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
+.paste .btn { height: 52px; }

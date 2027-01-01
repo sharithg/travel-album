@@ -18,6 +18,7 @@
 <nav class="views" aria-label="Trip views">
 <a href="{{.Trip.TimelineURL}}" aria-current="page">Timeline</a>
 <a href="{{.Trip.PlacesURL}}">Saved places</a>
+<a href="{{.Trip.DriveURL}}">Drive</a>
 </nav>
 </header>
 <div class="body" style="--accent: {{.Trip.Accent}}">
@@ -27,7 +28,7 @@
 <p>{{if .PendingPhotos}}{{plural .PendingPhotos "photo"}} waiting. Check their days, then build the timeline.{{else}}Write down the first thing you want to remember.{{end}}</p>
 {{if .PendingPhotos}}<a class="btn btn-primary" href="{{.Trip.ImportURL}}">Check sorted photos</a>{{end}}
 </div>
-<a class="add alone" href="{{.Trip.AddMomentURL}}">{{template "icon-plus"}}Add a moment</a>
+<div class="adds alone"><a class="add" href="{{.Trip.AddMomentURL}}">{{template "icon-plus"}}Add a moment</a><a class="add" href="{{.Trip.AddPhotosURL}}">{{template "icon-plus"}}Add photos</a></div>
 {{else}}
 <div class="spine">
 <div class="line" aria-hidden="true"></div>
@@ -38,7 +39,7 @@
 <article>
 <span class="dot" aria-hidden="true"></span>
 <div class="when"><span class="time">{{.Time}}</span><span class="count">{{.CountLabel}}</span></div>
-{{if .HasCover}}<a class="photo" href="{{.EditURL}}" tabindex="-1" aria-hidden="true"><img src="{{.Cover.URL}}" alt="{{.Cover.Alt}}" loading="lazy"></a>{{end}}
+{{if .HasCover}}<a class="photo" href="{{.EditURL}}" tabindex="-1" aria-hidden="true"><img src="{{.Cover.Small}}" alt="{{.Cover.Alt}}" loading="lazy"></a>{{end}}
 <h3><a href="{{.EditURL}}">{{.Title}}</a></h3>
 {{with .Caption}}<p class="caption">{{.}}</p>{{end}}
 {{with .PlaceName}}<div class="place">{{template "icon-pin"}}<span>{{.}}</span></div>{{end}}
@@ -47,7 +48,7 @@
 {{end}}
 </section>
 {{end}}
-<a class="add" href="{{.Trip.AddMomentURL}}">{{template "icon-plus"}}Add a moment</a>
+<div class="adds"><a class="add" href="{{.Trip.AddMomentURL}}">{{template "icon-plus"}}Add a moment</a><a class="add" href="{{.Trip.AddPhotosURL}}">{{template "icon-plus"}}Add photos</a></div>
 </div>
 {{if .PendingPhotos}}<p class="pending"><a href="{{.Trip.ImportURL}}">{{plural .PendingPhotos "photo"}} not on the timeline yet</a></p>{{end}}
 {{end}}

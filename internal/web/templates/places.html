@@ -7,6 +7,7 @@
 <nav class="views" aria-label="Trip views">
 <a href="{{.Trip.TimelineURL}}">Timeline</a>
 <a href="{{.Trip.PlacesURL}}" aria-current="page">Saved places</a>
+<a href="{{.Trip.DriveURL}}">Drive</a>
 </nav>
 </header>
 <div class="body">
@@ -24,7 +25,7 @@
 <nav class="tabs" aria-label="Category">{{range .Tabs}}<a href="{{.URL}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
 {{range .Places}}
 <article>
-{{if .HasImage}}<img src="{{.Image.URL}}" alt="" loading="lazy">{{else}}<span class="blank">{{template "icon-pin"}}</span>{{end}}
+{{if .HasImage}}<img src="{{.Image.Small}}" alt="" loading="lazy">{{else}}<span class="blank">{{template "icon-pin"}}</span>{{end}}
 <div class="about">
 <h2><a href="{{.EditURL}}">{{.Name}}</a></h2>
 <div class="city">{{with .City}}{{.}}, {{end}}<span>{{.Verdict}}</span></div>

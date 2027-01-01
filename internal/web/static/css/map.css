@@ -1,0 +1,63 @@
+/* The live map: corner map, full-screen dialog and pins. Colours are the trip
+   theme's --t-* properties. MapLibre's own stylesheet loads later, so rules on
+   its containers are written with two classes. */
+
+/* Unseen, but sized, until the tiles are drawn. */
+.map-corner { position: absolute; left: 0; top: 0; visibility: hidden; }
+.map-corner.is-ready { visibility: visible; }
+.map-mini { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 10px; background: var(--t-sea); box-shadow: 0 0 0 1px var(--t-off); }
+.map-mini .map-canvas { position: absolute; inset: 0; }
+.map-open { position: absolute; inset: 0; width: 100%; display: flex; align-items: flex-start; justify-content: flex-end; padding: 5px; border: 0; border-radius: inherit; background: transparent; }
+.map-open .icon { box-sizing: content-box; width: 14px; height: 14px; padding: 5px; border-radius: 50%; background: var(--t-bg); color: var(--t-text); }
+.map-mini:has(.map-open:focus-visible) { box-shadow: 0 0 0 3px var(--t-text); }
+.map-credit { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 4px; border-radius: 0 0 10px 10px; background: rgb(255 255 255 / .82); color: #222; font-size: 8px; line-height: 1.25; text-align: center; pointer-events: none; overflow-wrap: normal; }
+
+/* TV: where the drawn map is, at the foot of the text panel. */
+.show .map-corner { width: calc(200 * var(--u)); height: calc(142 * var(--u)); flex-shrink: 0; }
+.show .map-corner.is-ready { position: relative; }
+.show-where.has-livemap { gap: calc(14 * var(--u)); }
+.show-where.has-livemap .show-map { display: none; }
+.show-where.has-livemap .show-place, .show-where.has-livemap .show-city { -webkit-line-clamp: 3; }
+
+/* Phone: top left of the photo, above the previous and next tap zones. */
+.player .map-corner { position: absolute; z-index: 2; left: 14px; top: max(12px, env(safe-area-inset-top)); width: 132px; height: calc(min(110px, 25%) - 14px); }
+
+.map-dialog { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--t-bg); color: var(--t-text); overflow-wrap: anywhere; }
+.map-dialog .map-full { position: absolute; inset: 0; }
+.map-dialog [hidden] { display: none; }
+.map-dialog :focus-visible { outline: 3px solid var(--t-text); outline-offset: 2px; }
+.map-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--t-bg); color: var(--t-text); font-size: 16px; font-weight: 700; box-shadow: 0 0 0 1px var(--t-off), 0 4px 14px rgb(0 0 0 / .25); }
+.map-btn:disabled { opacity: .45; cursor: default; }
+.map-round { flex-shrink: 0; width: 48px; height: 48px; padding: 0; }
+.map-round .icon { width: 22px; height: 22px; }
+.map-tools { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; display: flex; gap: 8px; align-items: center; }
+.map-zoom { position: absolute; right: 14px; top: calc(max(14px, env(safe-area-inset-top)) + 62px); display: flex; flex-direction: column; gap: 8px; }
+/* Sits above the attribution. Only its contents catch the pointer. */
+.map-bottom { position: absolute; left: 14px; right: 14px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 34px); display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
+.map-bottom > * { pointer-events: auto; }
+.map-steps { display: flex; align-items: center; gap: 8px; max-width: 100%; }
+.map-now { min-width: 0; min-height: 44px; display: flex; align-items: center; padding: 6px 18px; border-radius: 24px; background: var(--t-bg); color: var(--t-text); font-size: 15px; line-height: 1.25; font-weight: 600; box-shadow: 0 0 0 1px var(--t-off), 0 4px 14px rgb(0 0 0 / .25); }
+.map-card { position: relative; align-self: flex-start; display: flex; gap: 14px; width: min(430px, 100%); max-height: calc(100dvh - 230px); overflow: auto; padding: 12px; border-radius: 18px; background: var(--t-bg); color: var(--t-text); box-shadow: 0 0 0 1px var(--t-off), 0 10px 30px rgb(0 0 0 / .35); }
+.map-card-photo { flex-shrink: 0; width: 112px; height: 140px; object-fit: cover; border-radius: 10px; }
+.map-card-words { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.map-card-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding-right: 34px; font-family: var(--t-font); font-weight: var(--t-weight); font-size: 21px; line-height: 1.12; }
+.map-card-when { font-size: 14px; font-weight: 600; color: var(--t-label); }
+.map-card-where { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 15px; color: var(--t-soft); }
+.map-go { margin-top: auto; background: var(--t-accent); color: var(--t-ink); box-shadow: none; }
+.map-card-close { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; }
+.map-card-close .icon { width: 18px; height: 18px; }
+.map-dialog .maplibregl-ctrl-attrib { background: rgb(255 255 255 / .85); color: #222; font: 11px/1.4 var(--font-body); }
+
+/* A 44px target round a smaller dot. MapLibre places the button itself. */
+.map-pin { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; }
+.map-pin span { display: grid; place-items: center; width: 22px; height: 22px; border: 3px solid var(--t-ink); border-radius: 50%; background: var(--t-accent); color: var(--t-ink); font-size: 16px; font-weight: 700; box-shadow: 0 1px 6px rgb(0 0 0 / .45); }
+.map-pin.is-group span { width: 36px; height: 36px; }
+.map-pin.is-here { z-index: 2; }
+.map-pin.is-here span { width: 34px; height: 34px; border: 8px solid var(--t-accent); background: var(--t-dot); box-shadow: 0 0 0 3px var(--t-ink), 0 2px 10px rgb(0 0 0 / .5); }
+.map-pin.is-group.is-here span { width: 44px; height: 44px; border-width: 5px; color: var(--t-text); background: var(--t-bg); }
+.map-pin.is-picked span { outline: 3px solid var(--t-text); outline-offset: 3px; }
+
+@media (max-width: 599px) {
+  .map-tools { left: 14px; justify-content: flex-end; }
+  .map-btn { padding: 0 14px; font-size: 15px; }
+}

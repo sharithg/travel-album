@@ -1,0 +1,38 @@
+{{define "content"}}
+<main class="screen">
+<a class="up" href="{{.Trip.TimelineURL}}">{{template "icon-prev"}}{{.Trip.Name}}</a>
+<h1>Add photos</h1>
+{{with .Error}}<p class="notice" role="alert" tabindex="-1" autofocus>{{.}}</p>{{end}}
+{{if .Failed}}
+<div class="notice" role="alert">
+<p>{{plural .Added "photo"}} added. {{plural (len .Failed) "file"}} could not be added:</p>
+<ul>{{range .Failed}}<li><strong>{{.Name}}</strong> {{.Error}}</li>{{end}}</ul>
+{{if .Added}}<a class="btn btn-primary" href="{{.ImportURL}}">Check sorted photos</a>{{end}}
+</div>
+{{end}}
+<section class="card" aria-labelledby="device-h">
+<h2 id="device-h">From this device</h2>
+<p class="small">They are sorted into days by the date each was taken. Up to 25 MB each.</p>
+<form class="upload" method="post" action="{{.Action}}" enctype="multipart/form-data" data-max-file="{{.MaxFile}}" data-done="{{.Trip.ImportURL}}">
+<label class="sr-only" for="photos">Photos</label>
+<input id="photos" type="file" name="photos" accept="{{.Accept}}" multiple required>
+<button class="btn btn-primary">Add these photos</button>
+<noscript><p class="small">Up to {{.MaxFiles}} photos and 200 MB at a time.</p></noscript>
+</form>
+<div class="progress" hidden>
+<p class="state" role="status"></p>
+<progress max="1" value="0" aria-label="Photos uploaded"></progress>
+</div>
+<div class="result" hidden>
+<ul class="failed"></ul>
+<button type="button" class="btn btn-outline retry">Try those again</button>
+<a class="btn btn-primary see">Check sorted photos</a>
+</div>
+</section>
+<section class="card" aria-labelledby="drive-h">
+<h2 id="drive-h">From Google Drive</h2>
+<p class="small">Link this trip to a folder, and its photos arrive by themselves.</p>
+<a class="btn btn-outline" href="{{.Trip.DriveURL}}">Choose from Google Drive</a>
+</section>
+</main>
+{{end}}

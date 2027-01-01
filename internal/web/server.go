@@ -17,6 +17,7 @@ import (
 
 	"travel-album/internal/album"
 	"travel-album/internal/blob"
+	"travel-album/internal/drive"
 )
 
 //go:embed templates static
@@ -24,7 +25,8 @@ var assets embed.FS
 
 // pages are the page templates. Each has templates/<name>.html,
 // static/css/<name>.css and optionally static/js/<name>.js.
-var pages = []string{"trips", "newtrip", "import", "timeline", "places", "moment", "opener", "show", "play", "theme"}
+var pages = []string{"trips", "newtrip", "import", "timeline", "places", "moment", "opener", "show", "play", "theme",
+	"photos", "add", "drive", "driveaccount", "drivefolders"}
 
 // funcs are available to every template.
 var funcs = template.FuncMap{
@@ -32,6 +34,14 @@ var funcs = template.FuncMap{
 	"add": func(a, b int) int { return a + b },
 	// plural renders a count with its noun: "1 photo", "8 photos".
 	"plural": plural,
+	// corner bundles the corner map's settings: the starting slide, and whether
+	// previous and next wrap round the ends.
+	"corner": func(start int, wrap bool) any {
+		return struct {
+			Start int
+			Wrap  bool
+		}{start, wrap}
+	},
 }
 
 func plural(n int, word string) string {
@@ -46,19 +56,26 @@ type server struct {
 	blobs  blob.Store
 	tmpl   map[string]*template.Template
 	script map[string]bool
+	drive  *drive.Service
 }
 
 // New returns the application handler. Uploaded images are kept in blobs.
-func New(store *album.Store, blobs blob.Store) (http.Handler, error) {
+// Without a sync service, Google Drive is shown as not set up.
+func New(store *album.Store, blobs blob.Store, sync ...*drive.Service) (http.Handler, error) {
 	s := &server{
 		store:  store,
 		blobs:  blobs,
 		tmpl:   map[string]*template.Template{},
 		script: map[string]bool{},
 	}
+	if len(sync) > 0 {
+		s.drive = sync[0]
+	} else {
+		s.drive = drive.New(drive.FromEnv(func(string) string { return "" }), store, blobs)
+	}
 	// Each page is parsed on its own with base, so block names never collide.
 	for _, name := range pages {
-		t, err := template.New(name).Funcs(funcs).ParseFS(assets, "templates/base.html", "templates/"+name+".html")
+		t, err := template.New(name).Funcs(funcs).ParseFS(assets, "templates/base.html", "templates/map.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
 		}
@@ -87,11 +104,23 @@ func New(store *album.Store, blobs blob.Store) (http.Handler, error) {
 	mux.HandleFunc("GET /trips/{trip}/theme", s.withTrip(s.themePage))
 	mux.HandleFunc("POST /trips/{trip}/theme", s.withTrip(s.saveTheme))
 	mux.HandleFunc("GET /uploads/{name}", s.upload)
+	mux.HandleFunc("GET /trips/{trip}/import/photos", s.withTrip(s.photosPage))
+	mux.HandleFunc("GET /trips/{trip}/add", s.withTrip(s.addForm))
+	mux.HandleFunc("POST /trips/{trip}/photos", s.withTrip(s.addPhotos))
+	s.driveRoutes(mux)
 	static := http.FileServerFS(assets)
 	mux.HandleFunc("GET /static/", func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/") { // no directory listings
 			http.NotFound(w, r)
 			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/static/vendor/") {
+			// The path names the version.
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			if r.URL.Path == mapWorker {
+				// A worker follows the policy of its own response.
+				w.Header().Set("Content-Security-Policy", policy(true))
+			}
 		}
 		static.ServeHTTP(w, r)
 	})
@@ -104,11 +133,21 @@ func headers(next http.Handler) http.Handler {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "same-origin")
-		h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; "+
-			"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "+
-			"img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+		h.Set("Content-Security-Policy", policy(false))
 		next.ServeHTTP(w, r)
 	})
+}
+
+// policy is the Content-Security-Policy. Pages with a map may also fetch the
+// style, tiles, fonts and icons from the tile service, and run the map's worker.
+func policy(withMap bool) string {
+	p := "default-src 'self'; script-src 'self'; " +
+		"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; " +
+		"img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+	if withMap {
+		p += "; connect-src 'self' " + tileOrigin + "; worker-src 'self'"
+	}
+	return p
 }
 
 // withTrip loads the {trip} path value, answering 404 if unknown.
@@ -154,6 +193,9 @@ func (s *server) render(w http.ResponseWriter, status int, name string, data any
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if p, ok := data.(interface{ hasMap() bool }); ok && p.hasMap() {
+		w.Header().Set("Content-Security-Policy", policy(true))
+	}
 	w.WriteHeader(status)
 	buf.WriteTo(w)
 }

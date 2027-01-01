@@ -49,7 +49,7 @@ func links(t album.Trip) TripLinks {
 		ID: t.ID, Name: t.Name, DateRange: t.DateRange(), Accent: t.Accent,
 		TripsURL: "/", ImportURL: u + "/import", TimelineURL: u, PlacesURL: u + "/places",
 		OpenURL: u + "/open", ShowURL: u + "/show", PlayURL: u + "/play", AddMomentURL: u + "/moments/new",
-		ThemeURL: u + "/theme",
+		ThemeURL: u + "/theme", DriveURL: u + "/drive", AddPhotosURL: u + "/add",
 	}
 }
 
@@ -87,7 +87,7 @@ func (s *server) trips(w http.ResponseWriter, r *http.Request) {
 func (s *server) newTripView(name, msg string) NewTripView {
 	return NewTripView{
 		Page: s.page("newtrip", "New trip"), Action: "/trips/new", BackURL: "/",
-		TripName: name, Error: msg, Accept: acceptTypes, MaxFiles: maxFiles,
+		TripName: name, Error: msg, Accept: acceptTypes, MaxFiles: maxFiles, Drive: s.drive.Available(),
 	}
 }
 
@@ -125,6 +125,10 @@ func (s *server) createTrip(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	if r.PostFormValue("next") == "drive" {
+		redirect(w, r, foldersURL(t.ID))
+		return
+	}
 	redirect(w, r, tripURL(t.ID)+"/import")
 }
 
@@ -139,29 +143,19 @@ func (s *server) importPage(w http.ResponseWriter, r *http.Request, t album.Trip
 		Intro:     "We used the date each photo was taken. Move anything that landed in the wrong place.",
 		AssignURL: u + "/import/assign", BuildURL: u + "/build",
 	}
-	view := func(p album.Photo) ImportPhoto {
-		alt := p.Alt
-		if alt == "" {
-			alt = "Imported photo"
-		}
-		out := ImportPhoto{ID: p.ID, Day: p.Day, Image: album.Image{URL: p.URL, Alt: alt, Position: p.ObjectPosition}}
-		if p.TakenAt != nil {
-			out.Time = p.TakenAt.Format(album.TimeLayout)
-		}
-		return out
+	v.Notice = addedNotice(r.URL.Query())
+	byDay := photosByDay(t)
+	for _, p := range byDay[""] {
+		v.Undated = append(v.Undated, importPhoto(p))
 	}
-	for _, p := range t.Photos {
-		if p.Day == "" {
-			v.Undated = append(v.Undated, view(p))
-		}
+	if len(v.Undated) > pageSize {
+		v.UndatedURL = photosURL(t.ID, "", 1)
 	}
 	for _, d := range t.Days {
 		day := ImportDay{Date: d.Date, Label: dayFormat(d.Date, "Mon 2 January"), City: d.City}
 		v.DayOptions = append(v.DayOptions, Option{Value: d.Date, Label: day.Label})
-		for _, p := range t.Photos {
-			if p.Day == d.Date {
-				day.Photos = append(day.Photos, view(p))
-			}
+		for _, p := range byDay[d.Date] {
+			day.Photos = append(day.Photos, importPhoto(p))
 		}
 		day.Count = len(day.Photos)
 		for _, m := range t.DayMoments(d.Date) {
@@ -181,6 +175,9 @@ func (s *server) importPage(w http.ResponseWriter, r *http.Request, t album.Trip
 		}
 		day.More = day.Count - len(day.Thumbs)
 		day.MoreLabel = "See all photos from " + day.Label
+		if len(day.Photos) > pageSize {
+			day.ListURL, day.Photos = photosURL(t.ID, d.Date, 1), nil
+		}
 		v.DatedCount += day.Count
 		v.Days = append(v.Days, day)
 	}
@@ -244,7 +241,12 @@ func (s *server) assign(w http.ResponseWriter, r *http.Request, t album.Trip) {
 		s.fail(w, err)
 		return
 	}
-	redirect(w, r, tripURL(t.ID)+"/import")
+	back := tripURL(t.ID) + "/import"
+	// The paged list asks to come back to itself.
+	if to := r.PostForm.Get("back"); strings.HasPrefix(to, back+"/photos?") {
+		back = to
+	}
+	redirect(w, r, back)
 }
 
 func (s *server) build(w http.ResponseWriter, r *http.Request, t album.Trip) {
@@ -265,7 +267,7 @@ func (s *server) timeline(w http.ResponseWriter, r *http.Request, t album.Trip) 
 	v := TimelineView{Page: s.page("timeline", t.Name), Trip: links(t)}
 	for _, p := range t.Photos {
 		// Trips without moments only hold cover art in the seed data.
-		if p.MomentID == "" && t.ListDots == 0 {
+		if p.MomentID == "" && (t.ListDots == 0 || strings.HasPrefix(p.URL, "/uploads/")) {
 			v.PendingPhotos++
 		}
 	}
@@ -358,8 +360,9 @@ func formFor(m album.Moment) MomentForm {
 func (s *server) momentView(t album.Trip, m *album.Moment, f MomentForm, msg string) MomentView {
 	v := MomentView{
 		Page: s.page("moment", "Edit moment"), Trip: links(t), Heading: "Edit moment",
-		Error: msg, Form: f, Accept: acceptTypes,
+		Error: msg, Form: f, Accept: acceptTypes, Near: middle(t),
 	}
+	v.Map = true
 	v.CloseURL = v.Trip.TimelineURL
 	for _, d := range t.Days {
 		v.DayOptions = append(v.DayOptions, Option{d.Date, dayFormat(d.Date, "Mon 2 January"), d.Date == f.Day})
@@ -383,7 +386,8 @@ func (s *server) momentView(t album.Trip, m *album.Moment, f MomentForm, msg str
 		if alt == "" {
 			alt = fmt.Sprintf("Photo %d", i+1)
 		}
-		v.Photos = append(v.Photos, EditPhoto{ID: p.ID, Image: album.Image{URL: p.URL, Alt: alt, Position: p.ObjectPosition}, Cover: p.URL == cover.URL})
+		img := album.Image{URL: p.URL, Alt: alt, Position: p.ObjectPosition, Thumb: p.Thumb}
+		v.Photos = append(v.Photos, EditPhoto{ID: p.ID, Image: img, Cover: p.URL == cover.URL})
 	}
 	v.ExtraPhotos, v.PhotoCount = m.ExtraPhotos, t.MomentCount(*m)
 	v.PlaceNote = m.Place.City
@@ -421,7 +425,9 @@ func (s *server) editMoment(w http.ResponseWriter, r *http.Request, t album.Trip
 		http.NotFound(w, r)
 		return
 	}
-	s.render(w, http.StatusOK, "moment", s.momentView(t, m, formFor(*m), ""))
+	v := s.momentView(t, m, formFor(*m), "")
+	pageMomentPhotos(&v, editURL(t.ID, m.ID), r.URL.Query().Get("photos"))
+	s.render(w, http.StatusOK, "moment", v)
 }
 
 func (s *server) createMoment(w http.ResponseWriter, r *http.Request, t album.Trip) {
@@ -446,6 +452,9 @@ func coordinates(lat, lng string) (*float64, *float64, bool) {
 	b, err2 := strconv.ParseFloat(lng, 64)
 	if err1 != nil || err2 != nil || math.IsNaN(a) || math.IsNaN(b) || math.Abs(a) > 90 || math.Abs(b) > 180 {
 		return nil, nil, false
+	}
+	if a == 0 && b == 0 { // no position, as a camera without a GPS fix writes it
+		return nil, nil, true
 	}
 	return &a, &b, true
 }
@@ -499,7 +508,7 @@ func (s *server) writeMoment(w http.ResponseWriter, r *http.Request, t album.Tri
 		for name, dst := range map[string]*string{
 			"title": &f.Title, "short": &f.Short, "day": &f.Day, "time": &f.Time, "caption": &f.Caption,
 			"place": &f.Place, "city": &f.City, "category": &f.Category, "verdict": &f.Verdict,
-			"tip": &f.Tip, "alt": &f.Alt, "lat": &f.Lat, "lng": &f.Lng,
+			"tip": &f.Tip, "alt": &f.Alt, "lat": &f.Lat, "lng": &f.Lng, "pin": &f.Pin,
 		} {
 			if r.PostForm.Has(name) {
 				*dst = strings.TrimSpace(r.PostForm.Get(name))
@@ -513,7 +522,11 @@ func (s *server) writeMoment(w http.ResponseWriter, r *http.Request, t album.Tri
 	}
 	f := overlay(old)
 	invalid := func(msg string) {
-		s.render(w, http.StatusBadRequest, "moment", s.momentView(t, old, f, msg))
+		v := s.momentView(t, old, f, msg)
+		if old != nil {
+			pageMomentPhotos(&v, editURL(t.ID, old.ID), "")
+		}
+		s.render(w, http.StatusBadRequest, "moment", v)
 	}
 	if msg := validate(f); msg != "" {
 		invalid(msg)
@@ -580,13 +593,14 @@ func (s *server) writeMoment(w http.ResponseWriter, r *http.Request, t album.Tri
 
 // apply copies validated form values onto a moment. Changing the place drops
 // what described the old one: map pin, coordinates and alternative names.
+// Coordinates set in the same save, typed or picked on the map, are kept.
 func apply(m *album.Moment, f MomentForm) {
 	before := formFor(*m)
 	lat, lng, _ := coordinates(f.Lat, f.Lng)
 	if f.Place != before.Place || f.City != before.City {
 		m.Map, m.PlaceFromPhoto = nil, false
 		m.Place.ListName, m.Place.PhoneLabel = "", ""
-		if f.Lat == before.Lat && f.Lng == before.Lng {
+		if f.Pin == "" && f.Lat == before.Lat && f.Lng == before.Lng {
 			lat, lng = nil, nil
 		}
 	} else if f.Lat != before.Lat || f.Lng != before.Lng {
@@ -658,6 +672,9 @@ func (s *server) slideshow(page string) func(http.ResponseWriter, *http.Request,
 					sl.PhonePlace = join(m.Place.Name, m.Place.City)
 				}
 				sl.Image, sl.HasImage = t.MomentCover(m)
+				if lat, lng, ok := album.Position(m.Place.Lat, m.Place.Lng); ok {
+					sl.Lat, sl.Lng, v.Map = &lat, &lng, true
+				}
 				if m.Map != nil && t.HasMap() {
 					sl.HasPin, sl.MapX, sl.MapY = true, m.Map.X, m.Map.Y
 				}

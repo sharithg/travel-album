@@ -15,6 +15,7 @@
 </div>
 </div>{{end}}
 <div class="show-where">
+{{if $.Map}}{{template "map-corner" (corner $.Start true)}}{{end}}
 {{if .HasMap}}<svg class="show-map" viewBox="0 0 150 345" role="img" aria-label="{{.MapAria}}"{{if not .Current.HasPin}} hidden{{end}}>
 <path class="show-land" d="M81 0L94 55L89 106L79 155L63 210L38 234L37 275L31 292L37 301L54 300L68 294L74 300L58 306L52 329L75 322L86 345H150V0Z"/>
 <path class="show-route" d="{{.MapRoute}}"/>
@@ -48,6 +49,7 @@
 </div>{{end}}
 </nav>
 <p class="sr-only" aria-live="polite" id="announce"></p>
+{{if .Map}}{{template "map-dialog"}}{{end}}
 <script type="application/json" id="slides">{{.SlidesJSON}}</script>
 {{else}}
 <div class="show-empty">

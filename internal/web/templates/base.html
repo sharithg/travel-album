@@ -11,6 +11,9 @@
 <link rel="stylesheet" href="/static/css/base.css">
 <link rel="stylesheet" href="/static/css/{{.Name}}.css">
 {{if .Script}}<script src="/static/js/{{.Name}}.js" defer></script>{{end}}
+{{if .Map}}<link rel="stylesheet" href="/static/css/map.css">
+<script src="/static/js/map-lib.js" defer></script>
+{{if ne .Name "moment"}}<script src="/static/js/map.js" defer></script>{{else}}<script src="/static/js/map-picker.js" defer></script>{{end}}{{end}}
 </head>
 <body class="page-{{.Name}}">
 {{template "content" .}}
@@ -25,3 +28,10 @@
 {{define "icon-pin"}}<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 22C12 22 20 14.5 20 9.5A8 8 0 0 0 4 9.5C4 14.5 12 22 12 22Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>{{end}}
 {{define "icon-prev"}}<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5L8 12L15 19"/></svg>{{end}}
 {{define "icon-next"}}<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5L16 12L9 19"/></svg>{{end}}
+
+{{/* The Drive connection's messages. */}}
+{{define "drive-notice"}}
+{{if .Notice}}<p class="notice{{if .Problem}} bad{{end}}" role="{{if .Problem}}alert{{else}}status{{end}}">{{.Notice}}</p>{{end}}
+{{if and .NeedsAgain (not .Unavailable)}}<div class="notice bad" role="alert"><p>Google Drive access has ended. It may have expired or been removed. Connect again to carry on syncing.</p><a class="btn btn-primary" href="{{.ConnectURL}}">Reconnect Google Drive</a></div>{{end}}
+{{if .APIOff}}<div class="notice bad" role="alert"><p>The Google Drive API is not enabled for your Google Cloud project. Enable it, wait a minute, then try again.</p><a class="btn btn-outline" href="{{.APIOff}}" target="_blank" rel="noopener noreferrer">Enable it in Google Cloud</a></div>{{end}}
+{{end}}

@@ -6,6 +6,7 @@
 <a class="zone prev" aria-label="Previous moment" draggable="false"{{if gt .Start 0}} href="?m={{(index .Slides (add .Start -1)).ID}}"{{end}}></a>
 <a class="zone next" aria-label="Next moment" draggable="false"{{if lt (add .Start 1) (len .Slides)}} href="?m={{(index .Slides (add .Start 1)).ID}}"{{end}}></a>
 <a class="close" href="{{.CloseURL}}" aria-label="Close slideshow">{{template "icon-close"}}</a>
+{{if $.Map}}{{template "map-corner" (corner $.Start false)}}{{end}}
 </div>
 <div class="words">
 {{with .Current}}
@@ -29,6 +30,7 @@
 </div>
 </nav>
 <script type="application/json" id="slides">{{.SlidesJSON}}</script>
+{{if .Map}}{{template "map-dialog"}}{{end}}
 </main>
 {{else}}
 <main class="player none" style="{{.Theme.Style}}">

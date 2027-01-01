@@ -4,8 +4,8 @@ main { padding-bottom: max(28px, env(safe-area-inset-bottom)); overflow-wrap: an
 .up:hover { color: var(--white); }
 h1 { font-size: 42px; line-height: 1; letter-spacing: -0.02em; }
 .head p { margin-top: 8px; font-size: 16px; color: var(--mist); }
-.views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 20px; padding: 4px; border-radius: 26px; background: var(--navy-2); }
-.views a { display: grid; place-items: center; height: 44px; border-radius: 22px; color: var(--white); text-decoration: none; font-size: 16px; font-weight: 600; }
+.views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 20px; padding: 4px; border-radius: 26px; background: var(--navy-2); }
+.views a { display: grid; place-items: center; text-align: center; height: 44px; border-radius: 22px; color: var(--white); text-decoration: none; font-size: 16px; font-weight: 600; }
 .views a[aria-current] { background: var(--white); color: var(--navy); font-weight: 700; }
 .body { max-width: 480px; margin: 0 auto; }
 .map { width: 100%; height: auto; background: var(--sea); }

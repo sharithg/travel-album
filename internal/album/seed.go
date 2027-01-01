@@ -32,6 +32,19 @@ func Seed() []Trip {
 	pin := func(x, y int, city, cluster string) *MapPoint {
 		return &MapPoint{X: x, Y: y, MiniX: x, MiniY: y, MiniAria: "Map showing " + city, Cluster: cluster}
 	}
+	// Coordinates are from OpenStreetMap; the train's is Coimbra-B station, on
+	// the line. Migration 0003 gives existing databases the same values.
+	position := map[string][2]float64{
+		"tram-28":       {38.71706, -9.13022},
+		"first-sunset":  {38.71908, -9.13291},
+		"custard-tarts": {38.71076, -9.14406},
+		"alfama":        {38.71177, -9.12838},
+		"pena-palace":   {38.78757, -9.39056},
+		"cabo-da-roca":  {38.78090, -9.49942},
+		"train-north":   {40.22470, -8.44084},
+		"the-bridge":    {41.14012, -8.60954},
+		"last-lunch":    {41.18068, -8.68220},
+	}
 	type m struct {
 		day             int
 		photo, position string
@@ -98,6 +111,8 @@ func Seed() []Trip {
 		mo.CoverID = "p-" + mo.ID
 		mo.ObjectPosition = s.position
 		mo.PlaceFromPhoto = true
+		at := position[mo.ID]
+		mo.Place.Lat, mo.Place.Lng = &at[0], &at[1]
 		portugal.Moments = append(portugal.Moments, mo)
 		portugal.Photos = append(portugal.Photos, Photo{ID: mo.CoverID, URL: photoDir + s.photo + ".jpg", Alt: mo.Alt, Day: mo.Day, MomentID: mo.ID})
 	}

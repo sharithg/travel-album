@@ -10,9 +10,13 @@ import (
 type Exif struct {
 	TakenAt  *time.Time // DateTimeOriginal, camera wall-clock held as UTC
 	Lat, Lng *float64
+	// Orientation is how the stored pixels are turned, 1 to 8; 0 = not said.
+	Orientation int
 }
 
 const (
+	tagOrient   = 0x0112
+	typeShort   = 3
 	tagExifIFD  = 0x8769
 	tagGPSIFD   = 0x8825
 	tagDateOrig = 0x9003
@@ -142,6 +146,11 @@ func readTIFF(b []byte) Exif {
 	}
 	root := t.ifd(t.order.Uint32(b[4:]))
 	var out Exif
+	if e, ok := root[tagOrient]; ok && e.typ == typeShort && len(e.data) >= 2 {
+		if o := int(t.order.Uint16(e.data)); o >= 1 && o <= 8 {
+			out.Orientation = o
+		}
+	}
 	if e, ok := t.pointer(root, tagExifIFD)[tagDateOrig]; ok && e.typ == typeASCII && len(e.data) >= 19 {
 		if v, err := time.Parse("2006:01:02 15:04:05", string(e.data[:19])); err == nil && v.Year() > 1 {
 			out.TakenAt = &v
@@ -150,7 +159,7 @@ func readTIFF(b []byte) Exif {
 	gps := t.pointer(root, tagGPSIFD)
 	lat := t.degrees(gps[2], gps[1], 'S', 90)
 	lng := t.degrees(gps[4], gps[3], 'W', 180)
-	if lat != nil && lng != nil {
+	if _, _, ok := Position(lat, lng); ok {
 		out.Lat, out.Lng = lat, lng
 	}
 	return out

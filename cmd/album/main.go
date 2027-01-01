@@ -15,6 +15,7 @@ import (
 
 	"travel-album/internal/album"
 	"travel-album/internal/blob"
+	"travel-album/internal/drive"
 	"travel-album/internal/web"
 )
 
@@ -58,7 +59,12 @@ func main() {
 		log.Fatal(err)
 	}
 	defer store.Close()
-	h, err := web.New(store, blobs)
+	google := drive.FromEnv(os.Getenv)
+	if google.Unavailable != "" {
+		log.Print("Google Drive sync is off. ", google.Unavailable)
+	}
+	sync := drive.New(google, store, blobs)
+	h, err := web.New(store, blobs, sync)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -80,9 +86,20 @@ func main() {
 			log.Print(err)
 		}
 	}()
+	// Runs stop with ctx; wait for them before the database closes.
+	synced := make(chan struct{})
+	go func() {
+		defer close(synced)
+		sync.Run(ctx)
+	}()
 	log.Printf("listening on http://%s", *addr)
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
 	<-done
+	select {
+	case <-synced:
+	case <-time.After(8 * time.Second):
+		log.Print("Google Drive sync did not stop in time; it resumes at the next start")
+	}
 }

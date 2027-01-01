@@ -81,26 +81,62 @@ func (t *Trip) Build() {
 	})
 	// timed reports whether a photo's clock belongs to the day it is on; a
 	// photo moved by hand keeps its time but no longer matches.
-	timed := func(p Photo) bool { return p.TakenAt != nil && p.TakenAt.Format(DateLayout) == p.Day }
+	timed := func(p Photo) bool {
+		if p.TakenAt == nil {
+			return false
+		}
+		var b [len(DateLayout)]byte
+		return string(p.TakenAt.AppendFormat(b[:0], DateLayout)) == p.Day
+	}
+	// sorted holds, for each day, the photos already in a moment, in the order
+	// of t.Photos, so thousands of photos are not searched one by one.
+	sorted := map[string][]int{}
+	for i, p := range t.Photos {
+		if p.MomentID != "" {
+			sorted[p.Day] = append(sorted[p.Day], i)
+		}
+	}
+	moments := map[string]int{}
+	for i, m := range t.Moments {
+		moments[m.ID] = i
+	}
 	near := func(p Photo) string {
-		for _, q := range t.Photos {
-			if q.MomentID == "" || q.Day != p.Day || timed(p) != timed(q) {
+		for _, j := range sorted[p.Day] {
+			q := t.Photos[j]
+			if timed(p) != timed(q) {
 				continue
 			}
 			if !timed(p) || at(p).Sub(at(q)).Abs() <= MomentGap {
 				// Untimed photos only join moments that were made from photos.
-				if m := t.Moment(q.MomentID); m != nil && (timed(p) || m.Time == "") {
-					return m.ID
+				if k, ok := moments[q.MomentID]; ok && (timed(p) || t.Moments[k].Time == "") {
+					return q.MomentID
 				}
 			}
 		}
 		return ""
 	}
+	join := func(i int, id string) {
+		t.Photos[i].MomentID = id
+		day := t.Photos[i].Day
+		n, _ := slices.BinarySearch(sorted[day], i)
+		sorted[day] = slices.Insert(sorted[day], n, i)
+	}
+	// locate gives a moment made here its position from the first of its photos
+	// that has one.
+	made := map[string]bool{}
+	locate := func(m *Moment, p Photo) {
+		if lat, lng, ok := Position(p.Lat, p.Lng); ok && m.Place.Lat == nil {
+			m.Place.Lat, m.Place.Lng, m.PlaceFromPhoto = &lat, &lng, true
+		}
+	}
 	for _, i := range idx {
 		p := &t.Photos[i]
 		t.EnsureDay(p.Day)
 		if id := near(*p); id != "" {
-			p.MomentID = id
+			join(i, id)
+			if made[id] {
+				locate(t.Moment(id), *p)
+			}
 			continue
 		}
 		m := Moment{ID: NewID(), Day: p.Day, CoverID: p.ID, Place: Place{Category: CategorySights}}
@@ -111,11 +147,10 @@ func (t *Trip) Build() {
 			d, _ := time.Parse(DateLayout, p.Day)
 			m.Title = autoTitle + "from " + d.Format("Mon 2")
 		}
-		if p.Lat != nil && p.Lng != nil {
-			lat, lng := *p.Lat, *p.Lng
-			m.Place.Lat, m.Place.Lng, m.PlaceFromPhoto = &lat, &lng, true
-		}
-		p.MomentID = m.ID
+		locate(&m, *p)
+		made[m.ID] = true
+		moments[m.ID] = len(t.Moments)
 		t.Moments = append(t.Moments, m)
+		join(i, m.ID)
 	}
 }

@@ -273,12 +273,12 @@ func loadTrip(ctx context.Context, tx pgx.Tx, id string) (Trip, error) {
 	}
 
 	var p Photo
-	rows, err = tx.Query(ctx, `SELECT id, url, alt, object_position, taken_at, lat, lng, coalesce(day::text, ''), coalesce(moment_id, '')
+	rows, err = tx.Query(ctx, `SELECT id, url, thumb_url, alt, object_position, taken_at, lat, lng, coalesce(day::text, ''), coalesce(moment_id, '')
 		FROM photos WHERE trip_id = $1 ORDER BY position`, id)
 	if err != nil {
 		return Trip{}, err
 	}
-	_, err = pgx.ForEachRow(rows, []any{&p.ID, &p.URL, &p.Alt, &p.ObjectPosition, &p.TakenAt, &p.Lat, &p.Lng, &p.Day, &p.MomentID}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&p.ID, &p.URL, &p.Thumb, &p.Alt, &p.ObjectPosition, &p.TakenAt, &p.Lat, &p.Lng, &p.Day, &p.MomentID}, func() error {
 		c := p
 		c.TakenAt, c.Lat, c.Lng = copyOf(p.TakenAt), copyOf(p.Lat), copyOf(p.Lng)
 		t.Photos = append(t.Photos, c)
@@ -361,12 +361,12 @@ func saveTrip(ctx context.Context, tx pgx.Tx, t Trip) error {
 	photoIDs := []string{}
 	for i, p := range t.Photos {
 		photoIDs = append(photoIDs, p.ID)
-		b.Queue(`INSERT INTO photos (trip_id, id, position, url, alt, object_position, taken_at, lat, lng, day, moment_id)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULLIF($10::text, '')::date, NULLIF($11::text, ''))
-			ON CONFLICT (trip_id, id) DO UPDATE SET (position, url, alt, object_position, taken_at, lat, lng, day, moment_id)
+		b.Queue(`INSERT INTO photos (trip_id, id, position, url, alt, object_position, taken_at, lat, lng, day, moment_id, thumb_url)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULLIF($10::text, '')::date, NULLIF($11::text, ''), $12)
+			ON CONFLICT (trip_id, id) DO UPDATE SET (position, url, alt, object_position, taken_at, lat, lng, day, moment_id, thumb_url)
 			= (EXCLUDED.position, EXCLUDED.url, EXCLUDED.alt, EXCLUDED.object_position, EXCLUDED.taken_at, EXCLUDED.lat,
-				EXCLUDED.lng, EXCLUDED.day, EXCLUDED.moment_id)`,
-			t.ID, p.ID, i, p.URL, p.Alt, p.ObjectPosition, p.TakenAt, p.Lat, p.Lng, p.Day, p.MomentID)
+				EXCLUDED.lng, EXCLUDED.day, EXCLUDED.moment_id, EXCLUDED.thumb_url)`,
+			t.ID, p.ID, i, p.URL, p.Alt, p.ObjectPosition, p.TakenAt, p.Lat, p.Lng, p.Day, p.MomentID, p.Thumb)
 	}
 
 	b.Queue(`DELETE FROM photos WHERE trip_id = $1 AND id <> ALL($2)`, t.ID, photoIDs)

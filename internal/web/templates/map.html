@@ -1,0 +1,39 @@
+{{/* The live map of the slideshows (static/js/map.js). It stays unseen until it
+has loaded, and is removed if it cannot. */}}
+{{define "map-corner"}}<div class="map-corner" data-start="{{.Start}}" data-wrap="{{.Wrap}}">
+<div class="map-mini">
+<div class="map-canvas" aria-hidden="true"></div>
+<button type="button" class="map-open" aria-label="Expand map" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4H20V10M10 20H4V14M20 4L13 11M4 20L11 13"/></svg></button>
+</div>
+<p class="map-credit">OpenFreeMap © OpenMapTiles © OpenStreetMap</p>
+</div>{{end}}
+
+{{define "map-dialog"}}<dialog class="map-dialog" aria-label="Trip map">
+<div class="map-full"></div>
+<div class="map-tools">
+<button type="button" class="map-btn" data-map="trip">Whole trip</button>
+<button type="button" class="map-btn" data-map="here">This moment</button>
+<button type="button" class="map-btn map-round map-close" data-map="close" aria-label="Close map">{{template "icon-close"}}</button>
+</div>
+<div class="map-zoom">
+<button type="button" class="map-btn map-round" data-map="in" aria-label="Zoom in">{{template "icon-plus"}}</button>
+<button type="button" class="map-btn map-round" data-map="out" aria-label="Zoom out"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M4 12H20"/></svg></button>
+</div>
+<div class="map-bottom">
+<div class="map-card" role="group" aria-label="Selected moment" hidden>
+<img class="map-card-photo" alt="">
+<div class="map-card-words">
+<h2 class="map-card-title"></h2>
+<p class="map-card-when"></p>
+<p class="map-card-where"></p>
+<button type="button" class="map-btn map-go" data-map="go">Go to this moment</button>
+</div>
+<button type="button" class="map-card-close" data-map="dismiss" aria-label="Close card">{{template "icon-close"}}</button>
+</div>
+<div class="map-steps">
+<button type="button" class="map-btn map-round" data-map="prev" aria-label="Previous moment">{{template "icon-prev"}}</button>
+<p class="map-now" role="status"></p>
+<button type="button" class="map-btn map-round" data-map="next" aria-label="Next moment">{{template "icon-next"}}</button>
+</div>
+</div>
+</dialog>{{end}}

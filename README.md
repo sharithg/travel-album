@@ -68,6 +68,74 @@ port:
 it waits for the next change. A new or edited migration is picked up like any
 other change, so it can reach your database as soon as you save it.
 
+## Maps
+
+Both slideshows have a small map in a corner that follows the current moment.
+Choosing it opens a full-screen map of every stop with a location. Positions
+come from photo GPS data, or from **Change place** on the edit screen.
+
+The map is [MapLibre GL JS](https://maplibre.org) (vendored, in
+`internal/web/static/vendor/maplibre/`) with tiles from
+[OpenFreeMap](https://openfreemap.org), an outside service. It **needs
+internet**. OpenFreeMap receives your IP address, the usual browser headers
+(including the app's own address, such as `http://127.0.0.1:8080`) and requests
+for the map areas you view. It is sent no photos, names or trip addresses.
+Without it, or without WebGL, the slideshows still work: Portugal keeps its drawn
+map and other trips show none.
+
+## Google Drive sync
+
+Link a trip to one Drive folder and the album copies its photos, subfolders
+included. It is optional: without the settings below everything else works, and
+the Drive screens say what is missing. It has been tested only against a fake
+Google, **not yet against real Google Drive**.
+
+### Set it up
+
+1. In the [Google Cloud console](https://console.cloud.google.com), pick or
+   create a project and
+   [enable the Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com).
+2. Set up the OAuth consent screen (**Google Auth Platform**). While the app's
+   publishing status is **Testing**, add your Google account as a test user.
+   Google then **ends the connection after 7 days** and you have to reconnect.
+3. Create an OAuth client of type **Web application**. Add this authorized
+   redirect URI, exactly:
+   `http://localhost:8080/api/v1/auth/google/callback`
+4. Put `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URL`
+   (the address above) in `.env`. `make setup` adds the `TOKEN_KEY` they need.
+5. Restart the app (`make dev` reads `.env` only when it starts).
+6. Open the app, choose **Google Drive** under the trip list, then **Connect**.
+
+Connecting starts from the redirect URL's host, so a browser on `127.0.0.1` is
+moved to `localhost` first. Connect on the machine running the app.
+
+### Using it
+
+Choose a folder when creating a trip, or from a trip's **Add photos** button or
+**Drive** tab: browse My Drive, Shared with me and shared drives, search by
+name, or paste a folder link. The app then syncs about every 15 minutes while it
+runs, or when you choose **Sync now**. A sync that was stopped carries on after
+a restart.
+
+- Access is **read-only**. Nothing in Drive is changed.
+- A photo deleted in Drive stays in the album. Unlinking a folder or
+  disconnecting keeps the photos already copied.
+- Videos and other files are skipped. A file that fails is listed and tried
+  again at the next sync.
+- Dates and places come from what Drive read from the camera. A photo without a
+  camera date has no date; the upload date is never used instead.
+- iPhone HEIC photos rely on the JPEG preview Drive makes of them. Until Drive
+  has one, the file is listed as failed.
+
+### What is stored
+
+- In object storage: a screen-size copy of each photo (up to 2560px on the long
+  side) and a small one (480px). Originals are not kept.
+- In Postgres: the photo details; the linked folder; for each Drive file its ID,
+  name, size, dimensions, checksum and outcome; the connected account's email;
+  and its refresh token, encrypted with `TOKEN_KEY`. If you lose or change that
+  key, connect again.
+
 ## Configuration
 
 | Flag                  | Default          | Meaning                           |
@@ -86,6 +154,8 @@ Settings come from the environment; the make targets load `.env`.
 |-----------------------|------------------------------------------------------|
 | `DATABASE_URL`        | Database for the app on this machine (`localhost`)   |
 | `DOCKER_DATABASE_URL` | Database for the app container (`host.docker.internal`) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` | Google Drive sync (optional, see above) |
+| `TOKEN_KEY`           | 32 random bytes in base64, needed only with Google settings (`openssl rand -base64 32`) |
 | `APP_PORT`            | Port Compose publishes the app on (8080)             |
 | `S3_ENDPOINT`         | Storage server. Empty means AWS S3                   |
 | `S3_REGION`           | Region. Required for AWS (`AWS_REGION` also works); otherwise `us-east-1` |
@@ -128,7 +198,12 @@ Migrations in `internal/album/migrations/` run at startup. Sample trips are
 inserted once, into a new database, and never again.
 
 Uploads (JPEG, PNG, WebP or GIF, 25 MB each) are stored as sent, so any location
-metadata in them is kept.
+metadata in them is kept. A 480px copy is stored beside larger JPEG, PNG and GIF
+images for lists and grids.
+
+**Add photos** on a trip's timeline or import screen uploads more from this
+device. Without JavaScript one request takes up to 200 photos and 200 MB; with
+it, larger selections are sent in batches and failed files can be retried.
 
 At startup the app waits up to a minute for the database, and likewise for
 object storage. With `S3_ENDPOINT` set it creates a missing bucket; on AWS it
@@ -192,6 +267,8 @@ storage tests use a temporary bucket. Both are removed afterwards.
 | `cmd/album/`        | Entry point and flags                           |
 | `internal/album/`   | Domain types, store, migrations, seed data, photo metadata |
 | `internal/web/`     | Routes, handlers, views, templates and static files |
+| `internal/intake/`  | The one way a photo gets in, from a form or from Drive, and small copies |
+| `internal/drive/`   | Google sign-in, Drive API, sync; `drivetest/` is a fake Google |
 | `internal/blob/`    | Object storage and the upload import            |
 | `internal/testdb/`  | A throwaway schema for each test                |
 | `scripts/`          | Database setup and the `make dev` watcher       |
@@ -215,4 +292,9 @@ rebuild.
 | `/trips/{trip}/open`                 | Trip opener                     |
 | `/trips/{trip}/show`                 | Slideshow for a TV              |
 | `/trips/{trip}/play`                 | Slideshow for a phone           |
+| `/trips/{trip}/add`                  | Add photos                      |
+| `/trips/{trip}/import/photos`        | One day's photos, in pages      |
+| `/trips/{trip}/drive`                | A trip's Drive folder and sync  |
+| `/drive`                             | Google Drive connection         |
+| `/drive/folders`                     | Choose a folder                 |
 | `/healthz`                           | 200 when database and object storage answer |

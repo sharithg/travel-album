@@ -15,3 +15,5 @@ form { display: flex; flex-direction: column; gap: 18px; }
 .hint { margin-top: 10px; font-size: 15px; line-height: 1.4; color: var(--muted); }
 .error { padding: 12px 14px; border: 2px solid var(--navy); border-radius: 12px; background: var(--tip); font-weight: 600; }
 .save { width: 100%; font-size: 18px; }
+button.btn-outline.save { margin-top: -8px; font-size: 16px; }
+.drive-hint { margin-top: -8px; text-align: center; }
