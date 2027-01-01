@@ -10,7 +10,9 @@ if (card) {
       if (!response.ok) throw new Error(response.status);
       const s = await response.json();
       if (!s.running) {
-        location.replace(location.pathname);
+        const url = new URL(location.href);
+        url.searchParams.delete('msg'); // keeps the place in the album
+        location.replace(url.pathname + url.search);
         return;
       }
       for (const el of card.querySelectorAll('[data-count]')) el.textContent = s[el.dataset.count];

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 
@@ -231,5 +232,39 @@ func TestUploadJoinsTheTimeline(t *testing.T) {
 	}
 	if placed() != 4 {
 		t.Fatal("a photo given a day is still waiting")
+	}
+}
+
+func TestAddHEIC(t *testing.T) {
+	a := newApp(t)
+	file, err := os.ReadFile("../intake/testdata/tram.heic")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/trips/new", "/trips/portugal/add"} {
+		if body := a.get(path, 200); !strings.Contains(body, "image/heic,image/heif,.heic,.heif") {
+			t.Error(path, "does not offer HEIC")
+		}
+	}
+	trip := a.newTrip("Heic")
+	var out added
+	if err := json.Unmarshal(upload(a, trip, nil, true, file, file[:len(file)/2]).Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.Added != 1 || len(out.Failed) != 1 || out.Failed[0].Error != "This HEIC photo could not be read" || out.Failed[0].Retry {
+		t.Fatalf("%+v", out)
+	}
+	p := a.trip(trip).Photos[0]
+	if p.Day != "2026-05-14" || !strings.HasSuffix(p.URL, ".jpg") || p.Lat == nil || a.uploads() != 2 {
+		t.Fatal(p, a.uploads())
+	}
+	if out := a.send(trip, file); len(out.Skipped) != 1 || out.Skipped[0].Why != "The same file is already here" {
+		t.Fatalf("%+v", out)
+	}
+
+	// A new trip takes all its photos or none.
+	w := a.multipart("/trips/new", map[string]string{"name": "Broken"}, file, file[:len(file)/2])
+	if w.Code != 400 || !strings.Contains(w.Body.String(), "could not be read as a HEIC photo") || a.uploads() != 2 {
+		t.Fatal(w.Code, a.uploads(), w.Body)
 	}
 }

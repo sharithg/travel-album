@@ -232,7 +232,7 @@ func TestLargeTripPages(t *testing.T) {
 		start := time.Now()
 		body := a.get(path, 200)
 		t.Logf("%s: %d ms, %d KB, %d images", path, time.Since(start).Milliseconds(), len(body)/1024, images(body))
-		if images(body) > most || strings.Contains(body, `src="/uploads/full`) && path != "/trips/big/play" && path != "/trips/big/show" {
+		if images(body) > most || strings.Contains(body, `src="/uploads/full`) && path != "/trips/big/show" {
 			t.Errorf("%s: %d images", path, images(body))
 		}
 		return body
@@ -259,6 +259,7 @@ func TestLargeTripPages(t *testing.T) {
 	t.Logf("build: %d ms, %d moments", time.Since(start).Milliseconds(), len(a.trip("big").Moments))
 	check("/trips/big", 60)
 	check("/", 10)
+	check("/trips/big/show", stripPage+24)
 	built := a.trip("big")
 	largest := built.Moments[0]
 	for _, m := range built.Moments {

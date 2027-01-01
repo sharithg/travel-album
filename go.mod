@@ -3,6 +3,7 @@ module travel-album
 go 1.26.0
 
 require (
+	github.com/gen2brain/h265 v0.3.4
 	github.com/jackc/pgx/v5 v5.14.1
 	github.com/minio/minio-go/v7 v7.4.1
 )

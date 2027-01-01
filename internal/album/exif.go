@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Exif is what we read from a JPEG. Zero fields were absent or unreadable.
+// Exif is what we read from a JPEG or HEIC file. Zero fields were absent or unreadable.
 type Exif struct {
 	TakenAt  *time.Time // DateTimeOriginal, camera wall-clock held as UTC
 	Lat, Lng *float64
@@ -28,6 +28,9 @@ const (
 // ReadExif extracts the capture time and position. Malformed or truncated input
 // yields whatever could be read safely, never an error or panic.
 func ReadExif(b []byte) Exif {
+	if len(b) >= 12 && string(b[4:8]) == "ftyp" {
+		return readHEIF(b)
+	}
 	if len(b) < 4 || b[0] != 0xFF || b[1] != 0xD8 {
 		return Exif{}
 	}

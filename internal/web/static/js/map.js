@@ -1,16 +1,19 @@
-// The live map of both slideshows: a small one that follows the current moment,
-// and a full-screen one to explore the trip. It talks to show.js and play.js
-// through events: they send album:slide, it sends album:goto and album:pause.
+// The live map of the slideshow: a small one that follows the current moment,
+// and a full-screen one to explore the trip. It talks to show.js through
+// events: they send album:slide, it sends album:goto and album:pause.
 (() => {
   const corner = document.querySelector('.map-corner');
   const dialog = document.querySelector('.map-dialog');
   const data = document.getElementById('slides');
   if (!corner || !dialog || !data || !window.albumMap) return;
+  // Private windows may refuse storage; the map then just starts open.
+  const key = 'album.map';
+  const remembered = () => { try { return localStorage.getItem(key); } catch { return null; } };
+  const remember = (v) => { try { localStorage.setItem(key, v); } catch { /* not kept */ } };
 
   const slides = JSON.parse(data.textContent);
   // Stops with a position, in time order.
   const stops = slides.filter((s) => s.lat != null && s.lng != null);
-  const wrap = corner.dataset.wrap === 'true';
   const $ = (sel) => dialog.querySelector(sel);
   const opener = corner.querySelector('.map-open');
   const card = $('.map-card');
@@ -94,7 +97,6 @@
       });
       mini = map;
       corner.classList.add('is-ready');
-      corner.parentElement.classList.add('has-livemap');
       map.resize();
       frameMini(0);
     } catch {
@@ -219,7 +221,7 @@
     }
     $('.map-card-title').textContent = s.title;
     $('.map-card-when').textContent = [s.dayLabel, s.when].filter(Boolean).join(', ');
-    $('.map-card-where').textContent = s.phonePlace;
+    $('.map-card-where').textContent = s.place;
     card.hidden = false;
     draw();
     // Lift the map if the card would cover the pin.
@@ -238,8 +240,8 @@
   function label() {
     const s = slides[current];
     $('.map-now').textContent = `${current + 1} of ${slides.length}: ${s.short}` + (located(s) ? '' : ' (no location)');
-    $('[data-map="prev"]').disabled = !wrap && current === 0;
-    $('[data-map="next"]').disabled = !wrap && current === slides.length - 1;
+    $('[data-map="prev"]').disabled = current === 0;
+    $('[data-map="next"]').disabled = current === slides.length - 1;
   }
 
   async function makeFull() {
@@ -282,8 +284,7 @@
   }
 
   function step(by) {
-    let k = current + by;
-    if (wrap) k = (k + slides.length) % slides.length;
+    const k = current + by;
     if (k < 0 || k >= slides.length) return;
     document.dispatchEvent(new CustomEvent('album:goto', { detail: k }));
   }
@@ -337,6 +338,19 @@
       draw();
       label();
     }
+  });
+
+  // The corner map can be put away, and stays so until asked for again.
+  const toggle = document.querySelector('.map-toggle');
+  const fold = (folded) => {
+    corner.parentElement.classList.toggle('is-folded', folded);
+    toggle.setAttribute('aria-expanded', String(!folded));
+  };
+  fold(remembered() === 'folded');
+  toggle.addEventListener('click', () => {
+    const folded = !corner.parentElement.classList.contains('is-folded');
+    fold(folded);
+    remember(folded ? 'folded' : 'open');
   });
 
   // The slideshow appears first; the map follows.

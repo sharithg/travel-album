@@ -74,15 +74,24 @@ Photos are grouped into moments by day, pauses and distance. A trip without a
 timeline waits for **Build the timeline** after an upload from this device; once
 it has one, new uploads join it. Drive syncs always build it.
 
-The slideshows show every photo of a moment, the cover first, then in the order
-taken. Arrow keys step through photos; with Shift they skip to the next or
-previous moment.
+The slideshow is one page for phones, computers and TVs. It shows each photo
+whole, runs from moment to moment and day to day, and stops at the end of the
+trip. Play it at 3, 5 or 8 seconds a photo. Cinema mode leaves only the photo.
+Left and right step through photos, with Shift through moments; Space plays and
+pauses. Up and down move to the controls, where the arrows and Enter reach
+everything, so a TV remote is enough.
 
-The opener and both slideshows have buttons to **My trips** and back to the
-timeline. Escape in a slideshow goes to the timeline.
+Its address holds the position (`day`, `m` and `p`), and closing it returns to
+the album there. The old `/trips/{trip}/play` address redirects to it. Escape
+goes to the album, or out of cinema mode.
+
+The opener and the slideshow have buttons to **My trips** and back to the
+timeline.
+
 ## Maps
 
-Both slideshows have a small map in a corner that follows the current moment.
+The slideshow has a small map in a corner that follows the current moment. It
+can be folded away.
 Choosing it opens a full-screen map of every stop with a location. Positions
 come from photo GPS data, or from **Change place** on the edit screen.
 
@@ -92,8 +101,7 @@ The map is [MapLibre GL JS](https://maplibre.org) (vendored, in
 internet**. OpenFreeMap receives your IP address, the usual browser headers
 (including the app's own address, such as `http://127.0.0.1:8080`) and requests
 for the map areas you view. It is sent no photos, names or trip addresses.
-Without it, or without WebGL, the slideshows still work: Portugal keeps its drawn
-map and other trips show none.
+Without it, or without WebGL, the slideshow still works, without the map.
 
 ## Google Drive sync
 
@@ -212,8 +220,9 @@ For `make dev`, a `DATABASE_URL` already set in your shell wins over `.env`.
 Migrations in `internal/album/migrations/` run at startup. Sample trips are
 inserted once, into a new database, and never again.
 
-Uploads (JPEG, PNG, WebP or GIF, 25 MB each) are stored as sent, so any location
-metadata in them is kept. A 480px copy is stored beside larger JPEG, PNG and GIF
+Uploads (JPEG, PNG, WebP, GIF or HEIC, 25 MB each) are stored as sent, so any
+location metadata in them is kept. HEIC is the exception: it is stored as a JPEG
+of up to 2560px without metadata, and the original is not kept. A 480px copy is stored beside larger JPEG, PNG and GIF
 images for lists and grids.
 
 **Add photos** on a trip's timeline or import screen uploads more from this
@@ -339,8 +348,8 @@ rebuild.
 | `/trips/{trip}/moments/{moment}/edit`| Edit a moment                   |
 | `/trips/{trip}/theme`                | Slideshow theme                 |
 | `/trips/{trip}/open`                 | Trip opener                     |
-| `/trips/{trip}/show`                 | Slideshow for a TV              |
-| `/trips/{trip}/play`                 | Slideshow for a phone           |
+| `/trips/{trip}/show`                 | Slideshow                       |
+| `/trips/{trip}/play`                 | Redirects to the slideshow      |
 | `/trips/{trip}/add`                  | Add photos                      |
 | `/trips/{trip}/duplicates`           | Look-alikes and skipped files   |
 | `/trips/{trip}/import/photos`        | One day's photos, in pages      |

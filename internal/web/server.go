@@ -25,9 +25,9 @@ var assets embed.FS
 
 // pages are the page templates. Each has templates/<name>.html,
 // static/css/<name>.css and optionally static/js/<name>.js.
-var pages = []string{"trips", "newtrip", "import", "timeline", "places", "moment", "opener", "show", "play", "theme",
+var pages = []string{"trips", "newtrip", "import", "timeline", "places", "moment", "opener", "show", "theme",
 	"photos", "add", "drive", "driveaccount", "drivefolders",
-	"duplicates", "remove"}
+	"duplicates", "remove", "gallery"}
 
 // funcs are available to every template.
 var funcs = template.FuncMap{
@@ -35,14 +35,6 @@ var funcs = template.FuncMap{
 	"add": func(a, b int) int { return a + b },
 	// plural renders a count with its noun: "1 photo", "8 photos".
 	"plural": plural,
-	// corner bundles the corner map's settings: the starting slide, and whether
-	// previous and next wrap round the ends.
-	"corner": func(start int, wrap bool) any {
-		return struct {
-			Start int
-			Wrap  bool
-		}{start, wrap}
-	},
 }
 
 func plural(n int, word string) string {
@@ -76,7 +68,7 @@ func New(store *album.Store, blobs blob.Store, sync ...*drive.Service) (http.Han
 	}
 	// Each page is parsed on its own with base, so block names never collide.
 	for _, name := range pages {
-		t, err := template.New(name).Funcs(funcs).ParseFS(assets, "templates/base.html", "templates/map.html", "templates/"+name+".html")
+		t, err := template.New(name).Funcs(funcs).ParseFS(assets, "templates/base.html", "templates/map.html", "templates/albumhead.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
 		}
@@ -90,7 +82,8 @@ func New(store *album.Store, blobs blob.Store, sync ...*drive.Service) (http.Han
 	mux.HandleFunc("GET /{$}", s.trips)
 	mux.HandleFunc("GET /trips/new", s.newTripForm)
 	mux.HandleFunc("POST /trips/new", s.createTrip)
-	mux.HandleFunc("GET /trips/{trip}", s.withTrip(s.timeline))
+	mux.HandleFunc("GET /trips/{trip}", s.timeline)
+	mux.HandleFunc("GET /trips/{trip}/gallery", s.gallery)
 	mux.HandleFunc("GET /trips/{trip}/import", s.withTrip(s.importPage))
 	mux.HandleFunc("POST /trips/{trip}/import/assign", s.withTrip(s.assign))
 	mux.HandleFunc("POST /trips/{trip}/build", s.withTrip(s.build))
@@ -101,8 +94,8 @@ func New(store *album.Store, blobs blob.Store, sync ...*drive.Service) (http.Han
 	mux.HandleFunc("POST /trips/{trip}/moments/{moment}", s.withTrip(s.saveMoment))
 	mux.HandleFunc("GET /trips/{trip}/moments/{moment}/photos", s.withTrip(s.momentPhotoList))
 	mux.HandleFunc("GET /trips/{trip}/open", s.withTrip(s.opener))
-	mux.HandleFunc("GET /trips/{trip}/show", s.withTrip(s.slideshow("show")))
-	mux.HandleFunc("GET /trips/{trip}/play", s.withTrip(s.slideshow("play")))
+	mux.HandleFunc("GET /trips/{trip}/show", s.withTrip(s.slideshow))
+	mux.HandleFunc("GET /trips/{trip}/play", s.withTrip(playRedirect))
 	mux.HandleFunc("GET /trips/{trip}/theme", s.withTrip(s.themePage))
 	mux.HandleFunc("POST /trips/{trip}/theme", s.withTrip(s.saveTheme))
 	mux.HandleFunc("GET /uploads/{name}", s.upload)

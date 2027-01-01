@@ -25,7 +25,7 @@ func TestMapPolicy(t *testing.T) {
 		}
 		return w.Header().Get(name)
 	}
-	withMap := []string{"/trips/portugal/show", "/trips/portugal/play", "/trips/portugal/moments/alfama/edit", "/trips/lake-bled/moments/new", mapWorker}
+	withMap := []string{"/trips/portugal/show", "/trips/portugal/moments/alfama/edit", "/trips/lake-bled/moments/new", mapWorker}
 	for _, p := range withMap {
 		csp := header(p, "Content-Security-Policy")
 		if !strings.Contains(csp, "connect-src 'self' "+tileOrigin+";") || !strings.Contains(csp, "worker-src 'self'") {
@@ -35,7 +35,7 @@ func TestMapPolicy(t *testing.T) {
 			t.Errorf("%s: too wide: %s", p, csp)
 		}
 	}
-	for _, p := range []string{"/", "/trips/portugal", "/trips/portugal/open", "/trips/portugal/places", "/trips/lake-bled/show", "/trips/lake-bled/play", "/static/js/map.js"} {
+	for _, p := range []string{"/", "/trips/portugal", "/trips/portugal/open", "/trips/portugal/places", "/trips/lake-bled/show", "/static/js/map.js"} {
 		if csp := header(p, "Content-Security-Policy"); strings.Contains(csp, "openfreemap") {
 			t.Errorf("%s allows the tile service: %s", p, csp)
 		}
@@ -90,23 +90,21 @@ func (a app) slides(p string) []Slide {
 
 func TestSlideMapData(t *testing.T) {
 	a := newApp(t)
-	for _, page := range []string{"show", "play"} {
-		body := a.get("/trips/portugal/"+page+"?m=pena-palace", 200)
-		for _, want := range []string{`class="map-corner" data-start="4"`, `aria-label="Expand map"`, `<dialog class="map-dialog"`, "/static/js/map.js", "© OpenStreetMap"} {
-			if !strings.Contains(body, want) {
-				t.Errorf("%s: no %q", page, want)
-			}
+	body := a.get("/trips/portugal/show?m=pena-palace", 200)
+	for _, want := range []string{`class="map-corner" data-start="4"`, `aria-label="Expand map"`, `class="map-toggle"`, `<dialog class="map-dialog"`, "/static/js/map.js", "© OpenStreetMap"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %q", want)
 		}
-		for _, s := range a.slides("/trips/portugal/" + page) {
-			if _, _, ok := album.Position(s.Lat, s.Lng); !ok {
-				t.Errorf("%s: %s has no position", page, s.ID)
-			}
+	}
+	for _, s := range a.slides("/trips/portugal/show") {
+		if _, _, ok := album.Position(s.Lat, s.Lng); !ok {
+			t.Errorf("%s has no position", s.ID)
 		}
-		// A trip without positions gets no map at all.
-		body = a.get("/trips/lake-bled/"+page, 200)
-		if strings.Contains(body, "map-corner") || strings.Contains(body, "map-dialog") || strings.Contains(body, "map.js") || strings.Contains(body, `"lat"`) {
-			t.Errorf("%s: map on a trip with no positions", page)
-		}
+	}
+	// A trip without positions gets no map at all.
+	body = a.get("/trips/lake-bled/show", 200)
+	if strings.Contains(body, "map-corner") || strings.Contains(body, "map-dialog") || strings.Contains(body, "map.js") || strings.Contains(body, `"lat"`) {
+		t.Error("map on a trip with no positions")
 	}
 	// A cleared position, or 0,0 left in the database, is not sent.
 	a.post("/trips/portugal/moments/alfama", url.Values{"lat": {""}, "lng": {""}}, 303)

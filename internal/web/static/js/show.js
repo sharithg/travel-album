@@ -1,202 +1,561 @@
-// TV slideshow: moves between the server's slides without reloading.
+// The slideshow: moves through the trip without reloading. Without this script
+// the same controls are ordinary links.
 (() => {
-  const data = document.getElementById('slides');
-  if (!data) return;
-  const slides = JSON.parse(data.textContent);
-  const $ = (s) => document.querySelector(s);
-  const stops = [...document.querySelectorAll('.stop')];
-  const days = [...document.querySelectorAll('.show-day')];
-  const text = $('.show-text');
-  const photo = $('.show-photo');
-  const map = $('.show-map');
-  const play = $('.show-play');
-  const timeline = $('.show-timeline');
-  let i = Math.max(0, stops.findIndex((s) => s.classList.contains('is-current')));
-  const deck = albumDeck(slides);
-  const counter = $('.show-count');
-  let j = Number($('.show-controls').dataset.photo) || 0; // photo within the moment
+  const story = document.querySelector('.story');
+  if (!story) return;
+  const slides = JSON.parse(document.getElementById('slides').textContent);
+  const $ = (sel) => story.querySelector(sel);
+  const all = (sel) => [...story.querySelectorAll(sel)];
+  const album = story.dataset.album;
+  const deck = albumDeck(slides, album + '/moments/');
+  const days = all('.day');
+  const frame = $('.frame');
+  const img = $('.photo');
+  const strip = $('.strip');
+  const track = $('.strip-track');
+  const moments = $('.moments');
+  const playButton = $('.play');
+  const speedButton = $('.speed');
+  const detailsButton = $('.details-toggle');
+  const details = $('.details');
+  const links = Object.fromEntries(all('[data-go]').map((a) => [a.dataset.go, a]));
+
+  let i = Number(story.dataset.start);
+  let j = Number(story.dataset.photo) || 0;
+  let turn = 0; // drops a photo that arrives after the show has moved on
   let playing = false;
   let timer = 0;
-  let turn = 0; // drops a photo that arrives after the show has moved on
+  let daysShown = slides[i].day;
 
-  const field = (name, value) => {
-    const el = $(name === 'title' ? '.show-text h1' : `[data-f="${name}"]`);
-    el.textContent = value;
-    // The date, title, place and city lines stay in the layout when empty.
-    if (name === 'caption' || name === 'verdict' || name === 'tip') el.hidden = !value;
+  const remembered = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+  const remember = (key, v) => { try { localStorage.setItem(key, v); } catch { /* not kept */ } };
+  const speeds = [3, 5, 8];
+  let seconds = speeds.includes(Number(remembered('album.seconds'))) ? Number(remembered('album.seconds')) : 5;
+
+  const small = (p) => p.Thumb || p.URL;
+  const query = (at, photo) => {
+    const s = slides[at.i];
+    const q = new URLSearchParams({ day: days[s.day].dataset.date, m: s.id });
+    if (photo) q.set('p', photo.ID);
+    return '?' + q;
   };
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-  // Shrink long text until it fits beside the map.
-  const fit = () => {
-    let scale = 1;
-    text.style.removeProperty('--fit');
-    while (scale > 0.65 && text.scrollHeight > text.clientHeight + 1) {
-      scale -= 0.05;
-      text.style.setProperty('--fit', scale.toFixed(2));
+  // ---- the filmstrip: only the thumbnails in view are in the page ----
+
+  const thumbs = new Map(); // photo index -> element
+  let stripOf = -1;
+
+  // Distance from one thumbnail to the next, from the stylesheet.
+  const pitch = () => parseFloat(getComputedStyle(strip).getPropertyValue('--pitch')) || 64;
+
+  function thumb(k) {
+    const a = document.createElement('a');
+    a.className = 'thumb';
+    a.setAttribute('aria-label', `Photo ${k + 1}`);
+    a.style.setProperty('--k', k);
+    a.dataset.k = k;
+    const pic = document.createElement('img');
+    pic.alt = '';
+    pic.draggable = false;
+    a.append(pic);
+    return a;
+  }
+
+  function drawStrip() {
+    const total = slides[i].count;
+    if (stripOf !== i) {
+      track.textContent = '';
+      thumbs.clear();
+      stripOf = i;
+      strip.scrollLeft = 0;
     }
-    text.scrollTop = 0;
-  };
+    track.style.setProperty('--n', total);
+    const wide = pitch();
+    const first = Math.max(0, Math.floor(strip.scrollLeft / wide) - 4);
+    const last = Math.min(total - 1, Math.ceil((strip.scrollLeft + strip.clientWidth) / wide) + 4);
+    const wanted = new Set();
+    for (let k = first; k <= last; k++) wanted.add(k);
+    if (total) wanted.add(j); // the selected one takes Tab
+    const focused = Number(document.activeElement?.closest('.thumb')?.dataset.k ?? -1);
+    if (focused >= 0 && focused < total) wanted.add(focused);
 
-  // Keep the current stop visible when the timeline is wider than the screen.
-  const reveal = () => {
-    const a = stops[i].getBoundingClientRect();
-    const b = timeline.getBoundingClientRect();
-    if (a.left < b.left || a.right > b.right) {
-      timeline.scrollLeft += a.left + a.width / 2 - (b.left + b.width / 2);
+    for (const [k, el] of thumbs) {
+      if (!wanted.has(k)) {
+        el.remove();
+        thumbs.delete(k);
+      }
     }
-  };
+    for (const k of [...wanted].sort((a, b) => a - b)) {
+      let el = thumbs.get(k);
+      if (!el) {
+        el = thumb(k);
+        thumbs.set(k, el);
+        // Kept in order, so that Tab and readers meet them in turn.
+        const after = [...track.children].find((c) => Number(c.dataset.k) > k);
+        track.insertBefore(el, after ?? null);
+      }
+      el.tabIndex = k === j ? 0 : -1;
+      if (k === j) el.setAttribute('aria-current', 'true');
+      else el.removeAttribute('aria-current');
+      const p = deck.peek(i, k);
+      if (p) {
+        const pic = el.firstChild;
+        if (pic.getAttribute('src') !== small(p)) pic.src = small(p);
+        el.href = query({ i }, p);
+      } else {
+        const at = i;
+        el.href = query({ i });
+        deck.load(at, k).then(() => { if (at === i && deck.peek(at, k)) drawStrip(); });
+      }
+    }
+  }
 
-  // The photo, its place in the moment and the address follow the position.
-  const showPhoto = () => {
-    const at = i;
-    const mine = ++turn;
+  function keepInStrip(k) {
+    const wide = pitch();
+    const left = k * wide;
+    if (left < strip.scrollLeft + wide || left + 2 * wide > strip.scrollLeft + strip.clientWidth) {
+      strip.scrollLeft = left - (strip.clientWidth - wide) / 2;
+    }
+  }
+
+  let drawing = 0;
+  strip.addEventListener('scroll', () => {
+    cancelAnimationFrame(drawing);
+    drawing = requestAnimationFrame(drawStrip);
+  }, { passive: true });
+
+  // ---- days and moments ----
+
+  function card(s) {
+    const a = document.createElement('a');
+    a.className = 'moment';
+    a.href = query({ i: s.index });
+    a.dataset.index = s.index;
+    const pic = document.createElement(s.hasImage ? 'img' : 'span');
+    if (s.hasImage) {
+      pic.src = small(s.image);
+      pic.alt = '';
+      pic.loading = 'lazy';
+    } else {
+      pic.className = 'moment-blank';
+    }
+    const meta = document.createElement('span');
+    meta.className = 'moment-meta';
+    meta.textContent = [s.time, plural(s.count, 'photo')].filter(Boolean).join(' · ');
+    const title = document.createElement('span');
+    title.className = 'moment-title';
+    title.textContent = s.short;
+    a.append(pic, meta, title);
+    return a;
+  }
+
+  // Keeps an item in view inside its own scroller, without moving the page.
+  function reveal(box, el) {
+    if (!el) return;
+    const a = el.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    if (a.left < b.left || a.right > b.right) box.scrollLeft += a.left + a.width / 2 - (b.left + b.width / 2);
+    if (a.top < b.top || a.bottom > b.bottom) box.scrollTop += a.top + a.height / 2 - (b.top + b.height / 2);
+  }
+
+  function markNav() {
     const s = slides[i];
-    photo.hidden = !s.hasImage;
-    $('.show-nophoto').hidden = s.hasImage;
-    const count = () => {
-      counter.hidden = deck.count(at) <= 1;
-      counter.textContent = `${j + 1} of ${deck.count(at)}`;
+    if (daysShown !== s.day) {
+      daysShown = s.day;
+      const focused = moments.contains(document.activeElement);
+      moments.replaceChildren(...slides.filter((x) => x.day === s.day).map(card));
+      if (focused) moments.querySelector(`[data-index="${i}"]`)?.focus();
+    }
+    const mark = (el, on) => {
+      if (on) el.setAttribute('aria-current', 'true');
+      else el.removeAttribute('aria-current');
     };
-    count();
-    if (!s.hasImage) {
-      photo.removeAttribute('src');
-      photo.alt = '';
-    }
-    deck.photos(at).then((list) => {
-      if (mine !== turn) return;
-      j = Math.min(j, Math.max(0, list.length - 1));
-      count();
-      const p = list[j];
-      if (p && photo.getAttribute('src') !== p.URL) {
-        photo.classList.remove('is-whole');
-        photo.src = p.URL;
-        photo.alt = p.Alt;
-      }
-      history.replaceState(null, '', deck.address(at, p, j));
-      const next = deck.step({ i: at, j }, 1, true);
-      deck.preload(next);
-      deck.preload(next && deck.step(next, 1, true));
-    });
-  };
+    days.forEach((d, k) => mark(d, k === s.day));
+    for (const m of moments.children) mark(m, Number(m.dataset.index) === i);
+    reveal($('.story-days'), days[s.day]);
+    reveal(moments, moments.querySelector('[aria-current]'));
+  }
 
-  // The words, map and timeline belong to the moment, so change only with it.
-  const render = () => {
+  // The words belong to the moment, so change only with it.
+  function words() {
     const s = slides[i];
-    for (const name of ['tvWhen', 'title', 'caption', 'verdict', 'tip', 'place', 'city']) field(name, s[name]);
-    $('.show-rec').hidden = !(s.verdict || s.tip);
-
-    if (map) {
-      map.toggleAttribute('hidden', !s.hasPin);
-      for (const c of map.querySelectorAll('circle')) {
-        c.setAttribute('cx', s.mapX);
-        c.setAttribute('cy', s.mapY);
-      }
+    $('.story-daycount').textContent = `${s.dayLabel} of ${story.dataset.days}`;
+    $('.over-when').textContent = s.when;
+    $('.over h1').textContent = s.title;
+    $('.over-place span').textContent = s.place;
+    $('.over-place').hidden = !s.place;
+    for (const name of ['caption', 'verdict', 'tip']) {
+      const el = $('.details-' + name);
+      el.textContent = s[name];
+      el.hidden = !s[name];
     }
+    const any = Boolean(s.caption || s.verdict || s.tip);
+    detailsButton.hidden = !any;
+    details.hidden = !any;
+    details.scrollTop = 0;
+    markNav();
+  }
 
-    stops.forEach((stop, k) => {
-      stop.classList.toggle('is-past', k < i);
-      stop.classList.toggle('is-current', k === i);
-      stop.classList.toggle('is-future', k > i);
-      if (k === i) stop.setAttribute('aria-current', 'step');
-      else stop.removeAttribute('aria-current');
+  // ---- the photo ----
+
+  const ahead = new Map(); // url -> Image being fetched before it is needed
+
+  // Fetches the next few photos and gives up on those no longer coming.
+  function prefetch() {
+    const here = turn;
+    const next = [];
+    for (let at = { i, j }; next.length < 4 && (at = deck.step(at, 1));) next.push(at);
+    Promise.all(next.map((at) => deck.photo(at.i, at.j))).then((list) => {
+      if (here !== turn) return;
+      const wanted = new Set(list.filter(Boolean).map((p) => p.URL));
+      for (const [url, pic] of ahead) {
+        if (wanted.has(url)) continue;
+        if (url !== img.getAttribute('src') && !pic.complete) pic.src = '';
+        ahead.delete(url);
+      }
+      for (const url of wanted) {
+        if (ahead.has(url)) continue;
+        const pic = new Image();
+        pic.src = url;
+        ahead.set(url, pic);
+      }
     });
-    days.forEach((day, d) => day.classList.toggle('is-today', d === s.dayIndex));
+  }
 
-    fit();
-    reveal();
-    document.dispatchEvent(new CustomEvent('album:slide', { detail: i }));
-  };
+  function link(a, at) {
+    if (!at) {
+      a.removeAttribute('href');
+      a.setAttribute('aria-disabled', 'true');
+      a.tabIndex = 0; // focus is not lost at the ends
+      return;
+    }
+    a.removeAttribute('aria-disabled');
+    a.removeAttribute('tabindex');
+    a.href = query(at, deck.peek(at.i, at.j));
+  }
 
-  const go = (at) => {
+  function showPhoto() {
+    const here = ++turn;
+    const s = slides[i];
+    const at = { i, j };
+    const counter = $('.count');
+    counter.hidden = !s.count;
+    counter.textContent = `${j + 1} / ${plural(s.count, 'photo')}`;
+    img.hidden = !s.count;
+    $('.nophoto').hidden = Boolean(s.count);
+    if (!s.count) {
+      img.removeAttribute('src');
+      img.alt = '';
+    }
+    const address = (p) => {
+      const q = query(at, p);
+      history.replaceState(null, '', q);
+      $('.story-close').href = album + q;
+      link(links.prev, deck.step(at, -1));
+      link(links.next, deck.step(at, 1));
+      link(links['prev-moment'], i > 0 ? { i: i - 1, j: 0 } : null);
+      link(links['next-moment'], i + 1 < slides.length ? { i: i + 1, j: 0 } : null);
+    };
+    if (!s.count) address();
+    deck.photo(i, j).then((p) => {
+      if (here !== turn) return;
+      if (s.count && j >= s.count) { // photos were removed since the page loaded
+        j = s.count - 1;
+        showPhoto();
+        return;
+      }
+      if (p) {
+        if (img.getAttribute('src') !== p.URL) {
+          img.src = p.URL;
+          img.alt = p.Alt;
+        }
+        address(p);
+      }
+      drawStrip();
+      keepInStrip(j);
+      prefetch();
+      if (playing) schedule();
+    });
+    drawStrip();
+    keepInStrip(j);
+  }
+
+  function go(at) {
+    if (!at || at.i < 0 || at.i >= slides.length) return;
+    clearTimeout(timer);
     const moved = at.i !== i;
-    ({ i, j } = at);
-    if (moved) render();
+    i = at.i;
+    j = Math.min(Math.max(0, at.j), deck.count(i) - 1);
+    if (moved) words();
     showPhoto();
     const s = slides[i];
-    const where = deck.count(i) > 1 ? `photo ${j + 1} of ${deck.count(i)}` : '';
+    const where = s.count ? `Photo ${j + 1} of ${s.count}` : 'No photo';
     $('#announce').textContent = playing ? '' : (moved
-      ? [s.title, s.tvWhen, `${i + 1} of ${slides.length}`, where]
-      : [where, s.title]).filter(Boolean).join(', ');
+      ? `${s.title}, ${s.when}. Moment ${i + 1} of ${slides.length}. ${where}`
+      : where);
+    if (moved) document.dispatchEvent(new CustomEvent('album:slide', { detail: i }));
+  }
+
+  const move = (by) => go(deck.step({ i, j }, by));
+  const jump = (k) => go({ i: k, j: 0 }); // a whole moment, to its first photo
+
+  // ---- playback ----
+
+  // The time runs from when the photo is on screen.
+  function schedule() {
+    clearTimeout(timer);
+    const here = turn;
+    const wait = () => {
+      if (!playing || here !== turn) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const next = deck.step({ i, j }, 1);
+        if (next) go(next);
+        else {
+          pause();
+          $('#announce').textContent = 'End of the trip';
+        }
+      }, seconds * 1000);
+    };
+    if (img.hidden || img.complete) wait();
+    else {
+      img.addEventListener('load', wait, { once: true });
+      img.addEventListener('error', wait, { once: true });
+    }
+  }
+
+  function showPlaying() {
+    story.classList.toggle('is-playing', playing);
+    playButton.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  }
+
+  function play() {
+    playing = true;
+    showPlaying();
+    // From the very end, start the trip again.
+    if (!deck.step({ i, j }, 1)) go({ i: 0, j: 0 });
+    else schedule();
+    wake();
+  }
+
+  function pause() {
+    playing = false;
+    clearTimeout(timer);
+    showPlaying();
+    wake();
+  }
+
+  const toggle = () => (playing ? pause() : play());
+
+  const showSpeed = () => {
+    speedButton.textContent = `${seconds}s`;
+    speedButton.setAttribute('aria-label', `${seconds} seconds a photo. Change`);
+    speedButton.title = 'Seconds a photo';
   };
 
-  // The first photo stays long enough to read the words beside it.
-  const schedule = () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      go(deck.step({ i, j }, 1, true));
-      schedule();
-    }, j === 0 ? 5000 : 3500);
-  };
-  // A manual move while playing gives the new photo its full time.
-  const moveTo = (at) => {
-    if (!at) return;
-    go(at);
-    if (playing) schedule();
-  };
-  const move = (by) => moveTo(deck.step({ i, j }, by, true));
-  // A whole moment at a time, to its first photo.
-  const jump = (k) => moveTo({ i: (k + slides.length) % slides.length, j: 0 });
-  // The way out fades while the show plays by itself and nobody is there.
-  const exits = $('.exits');
+  // ---- fading, cinema and full screen ----
+
   let idle = 0;
-  const wake = () => {
+  const cinema = () => story.classList.contains('is-cinema');
+  // Never fades what has the focus.
+  const held = () => document.activeElement?.closest('[data-chrome], .cinema-off');
+
+  function wake() {
     clearTimeout(idle);
-    exits.classList.remove('is-idle');
-    if (playing) {
+    story.classList.remove('is-idle');
+    if (playing || cinema()) {
       idle = setTimeout(() => {
-        if (!exits.contains(document.activeElement)) exits.classList.add('is-idle');
-      }, 3000);
+        if (!held() && !document.querySelector('dialog[open]')) story.classList.add('is-idle');
+      }, 3500);
     }
-  };
-  for (const type of ['pointermove', 'pointerdown', 'touchstart', 'keydown', 'focusin']) {
+  }
+
+  const cinemaOn = $('.cinema-on');
+  const cinemaOff = $('.cinema-off');
+  function setCinema(on) {
+    story.classList.toggle('is-cinema', on);
+    cinemaOff.hidden = !on;
+    if (on) frame.focus();
+    else cinemaOn.focus();
+    wake();
+  }
+
+  const full = $('.fullscreen');
+  if (document.fullscreenEnabled) {
+    full.hidden = false;
+    full.addEventListener('click', () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen().catch(() => {});
+    });
+    document.addEventListener('fullscreenchange', () => {
+      full.setAttribute('aria-pressed', String(Boolean(document.fullscreenElement)));
+    });
+  }
+
+  for (const type of ['pointermove', 'pointerdown', 'keydown', 'focusin']) {
     document.addEventListener(type, wake, { passive: true });
   }
-  const toggle = () => {
-    playing = !playing;
-    if (playing) schedule();
-    else clearTimeout(timer);
-    play.textContent = playing ? 'Pause' : 'Play';
-    wake();
-  };
 
-  // The map (map.js) asks for a moment, and for autoplay to stop while open.
-  document.addEventListener('album:goto', (e) => jump(e.detail));
-  document.addEventListener('album:pause', () => { if (playing) toggle(); });
+  // ---- pointer ----
 
-  $('.show-controls').hidden = false;
-  play.addEventListener('click', toggle);
-  for (const b of document.querySelectorAll('[data-step]')) {
-    b.addEventListener('click', () => move(Number(b.dataset.step)));
-  }
-  stops.forEach((stop, k) => stop.addEventListener('click', (e) => {
-    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const plain = (e) => !(e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
+
+  story.addEventListener('click', (e) => {
+    const el = e.target.closest('a, button');
+    if (!el || e.target.closest('.map-dialog, .story-map') || !plain(e)) return;
+    const moment = el.closest('.moment');
+    if (el.matches('.day')) jump(Number(el.dataset.first));
+    else if (moment) jump(Number(moment.dataset.index));
+    else if (el.matches('.thumb')) {
+      // The server's own thumbnails are counted by their label.
+      go({ i, j: Number(el.dataset.k ?? el.getAttribute('aria-label').split(' ')[1] - 1) });
+    } else if (el.dataset.go === 'prev') move(-1);
+    else if (el.dataset.go === 'next') move(1);
+    else if (el.dataset.go === 'prev-moment') jump(i - 1);
+    else if (el.dataset.go === 'next-moment') jump(i + 1);
+    else if (el === playButton) toggle();
+    else if (el === speedButton) {
+      seconds = speeds[(speeds.indexOf(seconds) + 1) % speeds.length];
+      remember('album.seconds', seconds);
+      showSpeed();
+      if (playing) schedule();
+    } else if (el === detailsButton) {
+      const open = !story.classList.contains('has-details');
+      story.classList.toggle('has-details', open);
+      detailsButton.setAttribute('aria-expanded', String(open));
+    } else if (el === cinemaOn) setCinema(true);
+    else if (el === cinemaOff) setCinema(false);
+    else return; // Home and Close are ordinary links.
     e.preventDefault();
-    jump(k);
-  }));
+    // A click or tap leaves no focus behind, so that playback can fade the
+    // controls. Keyboards and remotes keep their place.
+    if (e.detail > 0 && !el.matches('.cinema-on, .cinema-off')) el.blur();
+  });
+
+  // The map (map.js) asks for a moment, and for playback to stop while open.
+  document.addEventListener('album:goto', (e) => jump(e.detail));
+  document.addEventListener('album:pause', () => { if (playing) pause(); });
+
+  let from = null;
+  frame.addEventListener('pointerdown', (e) => {
+    from = e.pointerType === 'mouse' ? null : { x: e.clientX, y: e.clientY };
+  });
+  frame.addEventListener('pointercancel', () => { from = null; });
+  frame.addEventListener('pointerup', (e) => {
+    if (!from) return;
+    const dx = e.clientX - from.x;
+    const dy = e.clientY - from.y;
+    from = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) move(dx < 0 ? 1 : -1);
+  });
+
+  // ---- keyboard and TV remote ----
+
+  const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+  const controlsIn = (row) => [...(row.matches('[tabindex]') ? [row] : []), ...row.querySelectorAll('a, button, [tabindex]')].filter(shown);
+
+  // Moves the focus the way an arrow points: along its own row first, then to
+  // the nearest control of the rows that way.
+  function steer(key) {
+    const now = document.activeElement;
+    const own = now.closest('[data-row]');
+    const a = now.getBoundingClientRect();
+    const x = (r) => r.left + r.width / 2;
+    const y = (r) => r.top + r.height / 2;
+    const across = key === 'ArrowLeft' || key === 'ArrowRight';
+    const sign = key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 1;
+    const best = (list, score) => list
+      .filter((el) => el !== now)
+      .map((el) => {
+        const b = el.getBoundingClientRect();
+        const main = sign * (across ? x(b) - x(a) : y(b) - y(a));
+        const side = Math.abs(across ? y(b) - y(a) : x(b) - x(a));
+        // How far off to the side the two are, nothing if they overlap.
+        const gap = Math.max(0, across ? Math.max(b.top - a.bottom, a.top - b.bottom) : Math.max(b.left - a.right, a.left - b.right));
+        return { el, main, side, gap };
+      })
+      .filter((c) => c.main > 2)
+      .sort((p, q) => score(p) - score(q))[0]?.el;
+
+    // First along its own row, without leaving the line it is on. The photo
+    // fills its row, so up from it leaves for the days.
+    let next = best((now === frame && key === 'ArrowUp' ? [] : controlsIn(own)).filter((el) => {
+      const r = el.getBoundingClientRect();
+      return across ? r.top < a.bottom && r.bottom > a.top : r.left < a.right && r.right > a.left;
+    }), (c) => c.main);
+    if (!next) {
+      // A row is entered at its current item, if it has one. Sideways, only
+      // rows level with this control count.
+      const entries = all('[data-row]').filter((r) => r !== own).flatMap((r) => {
+        const list = controlsIn(r);
+        const current = list.find((el) => el.hasAttribute('aria-current'));
+        return current ? [current] : list;
+      }).filter((el) => {
+        const r = el.getBoundingClientRect();
+        return !across || (r.top < a.bottom && r.bottom > a.top);
+      });
+      next = best(entries, (c) => c.main + 3 * c.gap + c.side / 10);
+    }
+    if (next) {
+      next.focus();
+      reveal(next.parentElement, next);
+    }
+  }
 
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
     // The open map has the keyboard; its Escape only closes it.
     if (document.querySelector('dialog[open]')) return;
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      e.preventDefault();
-      // With Shift, on to the next moment.
-      const by = e.key === 'ArrowLeft' ? -1 : 1;
-      if (e.shiftKey) jump(i + by);
-      else move(by);
-    } else if (e.key === ' ' && !e.target.closest('button')) {
-      // A focused button handles Space itself.
-      e.preventDefault();
+    const focus = document.activeElement;
+    const onPhoto = !focus || focus === document.body || focus === frame;
+
+    if (e.key === 'Escape') {
+      if (e.repeat) return;
+      if (cinema()) setCinema(false);
+      else location.href = $('.story-close').href;
+    } else if (e.key === ' ' && !focus?.closest('button, a')) {
       if (!e.repeat) toggle();
-    } else if (e.key === 'Escape' && !e.repeat) {
-      location.href = $('.exit-close').href;
-    }
+    } else if (e.key === 'Enter' && focus === frame) {
+      if (e.repeat) return;
+      if (cinema()) setCinema(false);
+      else toggle();
+    } else if (e.key === 'Enter' && focus?.getAttribute('aria-disabled') === 'true') {
+      return;
+    } else if (e.key.startsWith('Arrow')) {
+      const across = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
+      const by = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1;
+      if (across && e.shiftKey) jump(i + by);
+      else if (across && (onPhoto || cinema())) move(by);
+      else if (cinema()) return;
+      else if (onPhoto) {
+        frame.focus();
+        steer(e.key);
+      } else if (across && focus.matches('.thumb')) {
+        // The next thumbnail may not be in the page yet.
+        const k = Number(focus.dataset.k) + by;
+        if (k < 0 || k >= slides[i].count) steer(e.key); // off the end
+        else {
+          keepInStrip(k);
+          drawStrip();
+          thumbs.get(k)?.focus();
+        }
+      } else if (!across && focus === details && (by < 0 ? details.scrollTop > 0
+        : details.scrollTop + details.clientHeight < details.scrollHeight - 1)) {
+        return; // it scrolls
+      } else steer(e.key);
+    } else return;
+    e.preventDefault();
   });
 
-  window.addEventListener('resize', () => { fit(); reveal(); });
-  document.fonts.ready.then(() => { fit(); reveal(); });
-  fit();
-  reveal();
-  deck.fitPhoto(photo, 1, 2.2);
+  // ---- start ----
+
+  for (const el of [playButton, speedButton, cinemaOn]) el.hidden = false;
+  showSpeed();
+  story.classList.add('is-live'); // the strip is now drawn by position
+  track.textContent = '';
+  window.addEventListener('resize', () => { drawStrip(); keepInStrip(j); });
+  moments.scrollTop = 0;
+  markNav();
   showPhoto();
 })();

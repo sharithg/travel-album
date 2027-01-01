@@ -84,19 +84,37 @@ type Record func(ctx context.Context, in album.Incoming, stored bool) (album.Adm
 func Add(ctx context.Context, blobs blob.Store, in Image, record Record) (album.Photo, album.Admission, error) {
 	var none album.Admission
 	p := album.Photo{ID: cmp.Or(in.ID, album.NewID())}
-	ext := Ext(in.Data)
-	if ext == "" {
+	if !Accepts(in.Data) {
 		return p, none, ErrNotImage
 	}
 	p.TakenAt, p.Lat, p.Lng = details(in)
-	// The print describes in.Data, the original; stored is what the album
-	// keeps, which need not be the same bytes.
-	print, small, err := fingerprint(ctx, in, p.TakenAt)
+	// stored is what the album keeps: a HEIC file converted, anything else as
+	// it came.
+	look, from := in, converted{}
+	isHEIC := IsHEIC(in.Data)
+	if isHEIC {
+		var err error
+		if from, err = convert(ctx, in.Data); err != nil {
+			return p, none, err
+		}
+		look.Data = from.JPEG
+	}
+	print, small, err := fingerprint(ctx, look, p.TakenAt)
 	if err != nil {
 		return p, none, err
 	}
-	stored := in.Data
+	stored := look.Data
+	ext := Ext(stored)
 	print.Bytes = int64(len(stored))
+	if isHEIC {
+		// The file and its size are the original's, so that the same HEIC is
+		// known again.
+		whole, sum := sha256.Sum256(in.Data), md5.Sum(in.Data)
+		print.SHA256, print.MD5 = hex.EncodeToString(whole[:]), hex.EncodeToString(sum[:])
+		print.SrcBytes, print.SrcFormat = int64(len(in.Data)), "heic"
+		print.SrcWidth, print.SrcHeight = from.Width, from.Height
+		small = withProfile(small, from.Profile)
+	}
 	if small == nil && ext == ".webp" && in.Small != nil { // no WebP decoder here
 		if b, err := in.Small(ctx); err == nil {
 			small = b

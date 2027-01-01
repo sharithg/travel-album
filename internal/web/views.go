@@ -14,6 +14,7 @@ type Page struct {
 	Name   string // page key: names the template, CSS and JS files
 	Script bool   // static/js/<Name>.js exists
 	Map    bool   // the page loads the live map and its wider security policy
+	Album  bool   // one of the trip's tabbed pages
 }
 
 // TripLinks is the trip header shared by the trip screens.
@@ -24,8 +25,7 @@ type TripLinks struct {
 	TimelineURL                 string
 	PlacesURL                   string
 	OpenURL                     string // TV opener
-	ShowURL                     string // TV slideshow
-	PlayURL                     string // phone slideshow
+	ShowURL                     string // slideshow
 	AddMomentURL                string
 	ThemeURL                    string
 	DriveURL                    string
@@ -121,41 +121,6 @@ type ImportView struct {
 	BuildURL       string   // POST, no fields
 }
 
-// ---- timeline ----
-
-// MomentCard is one moment on the timeline.
-type MomentCard struct {
-	ID, Time, Title, Caption string
-	PlaceName                string
-	PhotoCount               int
-	CountLabel               string // "8 photos"
-	Cover                    album.Image
-	HasCover                 bool
-	Verdict                  string // "Would go again", or ""
-	VerdictKey               album.Verdict
-	Tip                      string
-	EditURL                  string
-	PlayURL                  string // phone slideshow starting here
-}
-
-// TimelineDay is one day with its moments.
-type TimelineDay struct {
-	Date    string
-	Heading string // "Tue 12, Lisbon"
-	Items   []MomentCard
-}
-
-// TimelineView is GET /trips/{trip}.
-type TimelineView struct {
-	Page
-	Trip          TripLinks
-	Days          []TimelineDay // only days that have moments
-	Empty         bool          // no moments at all
-	PendingPhotos int           // imported photos not yet in a moment
-	Notice        string        // duplicates among what was just added
-	Review        Review
-}
-
 // ---- places ----
 
 // PlaceRow is one saved place.
@@ -182,6 +147,7 @@ type Pin struct {
 type PlacesView struct {
 	Page
 	Trip     TripLinks
+	Head     AlbumHead
 	Tabs     []Tab
 	Places   []PlaceRow // filtered by category
 	HasMap   bool
@@ -294,75 +260,12 @@ type OpenerView struct {
 	Trip     TripLinks
 	Theme    ThemeStyle
 	Summary  string
-	StartURL string // the TV slideshow
+	StartURL string // the slideshow
 	Days     []OpenerDay
 	HasMap   bool
 	MapRoute string // SVG path data, viewBox -20 -6 200 345
 	MapAria  string
 	Cities   []album.MapCity
-}
-
-// ---- show and play ----
-
-// Slide is one moment in a slideshow. The JSON names are what the slide data
-// script holds.
-type Slide struct {
-	Index      int         `json:"index"`
-	ID         string      `json:"id"`
-	DayIndex   int         `json:"dayIndex"` // index into SlideshowView.Days
-	DayLabel   string      `json:"dayLabel"` // "Day 3"
-	Date       string      `json:"date"`     // "Thu 14"
-	Time       string      `json:"time"`
-	TVWhen     string      `json:"tvWhen"` // "Day 3, 10:05"
-	When       string      `json:"when"`   // "Thu 14, 10:05"
-	Title      string      `json:"title"`
-	Short      string      `json:"short"`
-	Caption    string      `json:"caption"`
-	Place      string      `json:"place"`      // TV: "Pena Palace"
-	City       string      `json:"city"`       // TV: "Sintra"
-	PhonePlace string      `json:"phonePlace"` // "Pena Palace, Sintra"
-	Image      album.Image `json:"image"`      // url, alt, position (phone crop)
-	HasImage   bool        `json:"hasImage"`
-	Count      int         `json:"count"` // photos of the moment
-	Verdict    string      `json:"verdict"`
-	Tip        string      `json:"tip"`
-	HasPin     bool        `json:"hasPin"`
-	MapX       int         `json:"mapX"`
-	MapY       int         `json:"mapY"`
-	Lat        *float64    `json:"lat,omitempty"` // live map; both or neither
-	Lng        *float64    `json:"lng,omitempty"`
-}
-
-// SlideDay is one day on the slideshow timeline.
-type SlideDay struct {
-	Date    string // "Tue 12"
-	Weekday string // "Tue" (phone)
-	City    string // TV label, such as "To Porto"
-	Count   int    // number of stops; the flex weight
-	Stops   []Slide
-}
-
-// SlideshowView is GET /trips/{trip}/show (TV) and /play (phone). ?m=<momentID>
-// picks the starting slide.
-type SlideshowView struct {
-	Page
-	Trip       TripLinks
-	Theme      ThemeStyle
-	Slides     []Slide
-	Days       []SlideDay // only days that have moments
-	HasSlides  bool
-	Start      int         // index of the starting slide
-	Current    Slide       // Slides[Start], for server rendering; zero if none
-	Photo      album.Image // ?p=<photoID>: the photo of Current shown first
-	PhotoIndex int         // its place in the moment, from 0
-	PrevURL    string      // the photo before and after, for use without script
-	NextURL    string
-	Several    bool        // some moment has more than one photo
-	SlidesJSON template.JS // JSON array of Slide, for <script type="application/json">
-	HasMap     bool
-	MapRoute   string // SVG path data, viewBox 0 0 150 345
-	MapAria    string
-	CloseURL   string // back to the timeline
 }
 
 // ---- theme ----

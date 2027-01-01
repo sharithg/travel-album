@@ -1,59 +1,36 @@
 {{define "content"}}
 <main>
-<header class="head on-dark">
-<a class="up" href="{{.Trip.TripsURL}}">{{template "icon-prev"}}My trips</a>
-<div class="title">
-<div class="names">
-<h1>{{.Trip.Name}}</h1>
-{{with .Trip.DateRange}}<p>{{.}}</p>{{end}}
-</div>
-<div class="tools">
-<a class="palette" href="{{.Trip.ThemeURL}}" aria-label="Edit trip theme"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3A9 9 0 1 0 12 21C14 21 14.5 19.5 13.7 18.2C12.9 16.8 13.8 15.5 15.3 15.5H17.5C19.5 15.5 21 14 21 12C21 7 17 3 12 3Z"/><circle cx="7.5" cy="12" r="1" fill="currentColor"/><circle cx="10" cy="7.8" r="1" fill="currentColor"/><circle cx="15" cy="8" r="1" fill="currentColor"/></svg></a>
-{{if not .Empty}}
-<a class="btn btn-gold show phone" href="{{.Trip.PlayURL}}">{{template "icon-play"}}Show</a>
-<a class="btn btn-gold show wide" href="{{.Trip.OpenURL}}">{{template "icon-play"}}Show</a>
-{{end}}
-</div>
-</div>
-<nav class="views" aria-label="Trip views">
-<a href="{{.Trip.TimelineURL}}" aria-current="page">Timeline</a>
-<a href="{{.Trip.PlacesURL}}">Saved places</a>
-<a href="{{.Trip.DriveURL}}">Drive</a>
-</nav>
-</header>
-<div class="body" style="--accent: {{.Trip.Accent}}">
+{{template "album-head" .Head}}
+{{template "day-bar" .}}
+<div class="album-wrap album-body" style="--accent: {{.Accent}}">
 {{with .Notice}}<p class="added" role="status">{{.}}</p>{{end}}
 {{template "review" .}}
-{{if .Empty}}
-<div class="empty">
-<h2>Nothing on the timeline yet</h2>
+{{if .Days}}{{template "day-head" .}}{{end}}
+{{if .Cards}}
+<ol class="cards">
+{{range .Cards}}<li><article class="card{{if .Active}} active{{end}}" id="m-{{.ID}}">
+{{if .HasCover}}<img class="cover" src="{{.Cover.Small}}" alt="" loading="lazy"{{with .Cover.Position}} style="object-position: {{.}}"{{end}}>{{else}}<span class="cover blank">{{template "icon-pin"}}</span>{{end}}
+<div class="info">
+<p class="meta">{{with .Time}}<span>{{.}}</span> <span aria-hidden="true">·</span> {{end}}<span>{{.CountLabel}}</span></p>
+<h3><a class="open" href="{{.ShowURL}}"{{if .Active}} aria-current="true"{{end}}>{{.Title}}</a></h3>
+{{with .PlaceName}}<p class="place">{{template "icon-pin"}}<span>{{.}}</span></p>{{end}}
+{{with .Caption}}<p class="caption">{{.}}</p>{{end}}
+{{if or .Tip .Verdict}}<p class="tip">{{with .Verdict}}<strong>{{.}}.</strong> {{end}}{{.Tip}}</p>{{end}}
+</div>
+<a class="edit" href="{{.EditURL}}" aria-label="Edit {{.Title}}">Edit</a>
+</article></li>
+{{end}}
+</ol>
+{{else}}
+<div class="album-empty">
+{{if .NoMoments}}<h2>Nothing on the timeline yet</h2>
 <p>{{if .PendingPhotos}}{{plural .PendingPhotos "photo"}} waiting. Check their days, then build the timeline.{{else}}Write down the first thing you want to remember.{{end}}</p>
 {{if .PendingPhotos}}<a class="btn btn-primary" href="{{.Trip.ImportURL}}">Check sorted photos</a>{{end}}
+{{else}}<h2>No moments on this day</h2>
+<p>{{if .LoosePhotos}}{{plural .LoosePhotos "photo"}} from this day are not in a moment yet. They are in the Gallery.{{else}}Add a moment, or choose another day.{{end}}</p>{{end}}
 </div>
-<div class="adds alone"><a class="add" href="{{.Trip.AddMomentURL}}">{{template "icon-plus"}}Add a moment</a><a class="add" href="{{.Trip.AddPhotosURL}}">{{template "icon-plus"}}Add photos</a></div>
-{{else}}
-<div class="spine">
-<div class="line" aria-hidden="true"></div>
-{{range .Days}}
-<section>
-<div class="day-head"><span class="ring" aria-hidden="true"></span><h2>{{.Heading}}</h2></div>
-{{range .Items}}
-<article>
-<span class="dot" aria-hidden="true"></span>
-<div class="when"><span class="time">{{.Time}}</span><span class="count">{{.CountLabel}}</span></div>
-{{if .HasCover}}<a class="photo" href="{{.EditURL}}" tabindex="-1" aria-hidden="true"><img src="{{.Cover.Small}}" alt="{{.Cover.Alt}}" loading="lazy"></a>{{end}}
-<h3><a href="{{.EditURL}}">{{.Title}}</a></h3>
-{{with .Caption}}<p class="caption">{{.}}</p>{{end}}
-{{with .PlaceName}}<div class="place">{{template "icon-pin"}}<span>{{.}}</span></div>{{end}}
-{{if or .Tip .Verdict}}<div class="tip">{{with .Verdict}}<strong>{{.}}.</strong> {{end}}{{.Tip}}</div>{{end}}
-</article>
 {{end}}
-</section>
-{{end}}
-<div class="adds"><a class="add" href="{{.Trip.AddMomentURL}}">{{template "icon-plus"}}Add a moment</a><a class="add" href="{{.Trip.AddPhotosURL}}">{{template "icon-plus"}}Add photos</a></div>
-</div>
-{{if .PendingPhotos}}<p class="pending"><a href="{{.Trip.ImportURL}}">{{plural .PendingPhotos "photo"}} not on the timeline yet</a></p>{{end}}
-{{end}}
+{{template "album-adds" .}}
 </div>
 </main>
 {{end}}

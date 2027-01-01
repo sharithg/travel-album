@@ -1,0 +1,26 @@
+/* The selected day's photos by moment. The header and day selector are in album.css. */
+.group { margin-bottom: 28px; }
+.group-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.group-head > div { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 0 12px; min-width: 0; }
+.group-head h3 { font-size: 17px; line-height: 1.25; min-width: 0; }
+.group-head h3 a { display: inline-block; padding: 10px 0; color: inherit; text-decoration: none; }
+.group-head p { font-size: 14px; color: var(--muted); }
+.group-head .edit { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 44px; height: 44px; font-size: 14px; font-weight: 700; text-decoration: none; }
+.group.active .group-head h3 { box-shadow: inset 0 -4px var(--gold); }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.thumb, .more { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 10px; }
+.thumb { border: 3px solid transparent; overflow: hidden; }
+.thumb:hover, .thumb.selected { border-color: var(--gold); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; background: var(--tile); }
+.more { display: grid; place-items: center; padding: 4px; background: var(--tile); color: var(--navy); font-size: 15px; font-weight: 700; text-align: center; text-decoration: none; }
+.none { font-size: 15px; color: var(--muted); }
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; font-size: 15px; }
+.pager a { display: inline-flex; align-items: center; height: 44px; padding: 0 18px; border: 2px solid var(--navy); border-radius: 22px; background: var(--white); color: var(--navy); font-weight: 700; text-decoration: none; }
+.pager .less { border-color: transparent; background: transparent; color: var(--blue); }
+@media (min-width: 600px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (min-width: 1600px) {
+  .grid { gap: 12px; }
+  .group-head h3 { font-size: 23px; }
+  .group-head p, .group-head .edit, .more { font-size: 17px; }
+}

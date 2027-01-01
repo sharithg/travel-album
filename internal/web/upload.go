@@ -25,7 +25,7 @@ var (
 )
 
 // acceptTypes is the file input's accept attribute.
-const acceptTypes = "image/jpeg,image/png,image/webp,image/gif"
+const acceptTypes = "image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif"
 
 // parseForm caps the body and parses a urlencoded or multipart form. The caller
 // must run the returned cleanup.
@@ -85,8 +85,8 @@ func sniff(h *multipart.FileHeader) error {
 	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
 		return err
 	}
-	if intake.Ext(head[:n]) == "" {
-		return badRequest("only JPEG, PNG, WebP and GIF images can be added")
+	if !intake.Accepts(head[:n]) {
+		return badRequest("only JPEG, PNG, WebP, GIF and HEIC images can be added")
 	}
 	return nil
 }
@@ -110,6 +110,11 @@ func (s *server) savePhotos(ctx context.Context, files []*multipart.FileHeader, 
 		p, in, err := s.savePhoto(ctx, h, momentID)
 		if err != nil {
 			s.removePhotos(ctx, append(urls(arriving), p))
+			if errors.Is(err, intake.ErrUnreadable) {
+				log.Print("add photo: ", err)
+				name := strings.ToValidUTF8(h.Filename, "?")
+				return nil, badRequest(name + " could not be read as a HEIC photo, so nothing was added")
+			}
 			return nil, fmt.Errorf("store upload: %w", err)
 		}
 		arriving = append(arriving, in)

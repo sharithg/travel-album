@@ -1,9 +1,7 @@
 package web
 
 import (
-	"encoding/json"
 	"fmt"
-	"html/template"
 	"math"
 	"net/http"
 	"net/url"
@@ -48,7 +46,7 @@ func links(t album.Trip) TripLinks {
 	return TripLinks{
 		ID: t.ID, Name: t.Name, DateRange: t.DateRange(), Accent: t.Accent,
 		TripsURL: "/", ImportURL: u + "/import", DuplicatesURL: u + "/duplicates", TimelineURL: u, PlacesURL: u + "/places",
-		OpenURL: u + "/open", ShowURL: u + "/show", PlayURL: u + "/play", AddMomentURL: u + "/moments/new",
+		OpenURL: u + "/open", ShowURL: u + "/show", AddMomentURL: u + "/moments/new",
 		ThemeURL: u + "/theme", DriveURL: u + "/drive", AddPhotosURL: u + "/add",
 	}
 }
@@ -286,51 +284,24 @@ func (s *server) build(w http.ResponseWriter, r *http.Request, t album.Trip) {
 	redirect(w, r, tripURL(t.ID))
 }
 
-// ---- timeline and places ----
-
-func (s *server) timeline(w http.ResponseWriter, r *http.Request, t album.Trip) {
-	v := TimelineView{Page: s.page("timeline", t.Name), Trip: links(t)}
-	for _, p := range t.Photos {
-		// Trips without moments only hold cover art in the seed data.
-		if p.MomentID == "" && (t.ListDots == 0 || strings.HasPrefix(p.URL, "/uploads/")) {
-			v.PendingPhotos++
-		}
-	}
-	for _, d := range t.Days {
-		day := TimelineDay{Date: d.Date, Heading: join(dayFormat(d.Date, "Mon 2"), d.City)}
-		for _, m := range t.DayMoments(d.Date) {
-			c := MomentCard{
-				ID: m.ID, Time: m.Time, Title: m.Title, Caption: m.Caption, PlaceName: m.Place.Name,
-				PhotoCount: t.MomentCount(m), Verdict: m.Verdict.Label(), VerdictKey: m.Verdict, Tip: m.Tip,
-				EditURL: editURL(t.ID, m.ID), PlayURL: v.Trip.PlayURL + "?m=" + url.QueryEscape(m.ID),
-			}
-			c.CountLabel = plural(c.PhotoCount, "photo")
-			c.Cover, c.HasCover = t.MomentCover(m)
-			day.Items = append(day.Items, c)
-		}
-		if len(day.Items) > 0 {
-			v.Days = append(v.Days, day)
-		}
-	}
-	v.Empty = len(v.Days) == 0
-	v.Notice = duplicateNotice(r.URL.Query())
-	var err error
-	if v.Review, err = s.review(r.Context(), t.ID); err != nil {
-		s.fail(w, err)
-		return
-	}
-	s.render(w, http.StatusOK, "timeline", v)
-}
+// ---- places ----
 
 func (s *server) places(w http.ResponseWriter, r *http.Request, t album.Trip) {
 	v := PlacesView{Page: s.page("places", t.Name+": saved places"), Trip: links(t)}
+	v.Album = true
+	head, here, err := s.head(r, t.ID, "Saved places")
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	v.Head = head
 	filter := album.Category(r.URL.Query().Get("category"))
 	if !slices.Contains(album.Categories, filter) {
 		filter = ""
 	}
-	v.Tabs = []Tab{{Label: "All", URL: v.Trip.PlacesURL, Active: filter == ""}}
+	v.Tabs = []Tab{{Label: "All", URL: at(v.Trip.PlacesURL, here), Active: filter == ""}}
 	for _, c := range album.Categories {
-		v.Tabs = append(v.Tabs, Tab{Label: string(c), URL: v.Trip.PlacesURL + "?category=" + string(c), Active: filter == c})
+		v.Tabs = append(v.Tabs, Tab{Label: string(c), URL: at(v.Trip.PlacesURL+"?category="+string(c), here), Active: filter == c})
 	}
 	counts := map[string]int{}
 	for _, m := range t.OrderedMoments() {
@@ -411,6 +382,7 @@ func (s *server) momentView(t album.Trip, m *album.Moment, f MomentForm, msg str
 		return v
 	}
 	v.Action = tripURL(t.ID) + "/moments/" + url.PathEscape(m.ID)
+	v.CloseURL = at(v.Trip.TimelineURL, album.Where{Day: m.Day, Moment: m.ID})
 	cover, _ := t.MomentCover(*m)
 	for i, p := range t.MomentPhotos(m.ID) {
 		alt := p.Alt
@@ -446,6 +418,9 @@ func (s *server) newMoment(w http.ResponseWriter, r *http.Request, t album.Trip)
 	f := MomentForm{Category: string(album.CategorySights)}
 	if len(t.Days) > 0 {
 		f.Day = t.Days[len(t.Days)-1].Date
+	}
+	if day := r.URL.Query().Get("day"); t.Day(day) != nil {
+		f.Day = day
 	}
 	s.render(w, http.StatusOK, "moment", s.momentView(t, nil, f, ""))
 }
@@ -624,10 +599,10 @@ func (s *server) writeMoment(w http.ResponseWriter, r *http.Request, t album.Tri
 	}
 	_, _, skipped, improved := s.tidy(r.Context(), arriving, done)
 	if skipped+improved > 0 {
-		redirect(w, r, tripURL(t.ID)+"?"+url.Values{"skipped": {strconv.Itoa(skipped)}, "improved": {strconv.Itoa(improved)}}.Encode())
+		redirect(w, r, at(tripURL(t.ID), album.Where{Day: f.Day, Moment: id}, "skipped", strconv.Itoa(skipped), "improved", strconv.Itoa(improved)))
 		return
 	}
-	redirect(w, r, tripURL(t.ID))
+	redirect(w, r, at(tripURL(t.ID), album.Where{Day: f.Day, Moment: id}))
 }
 
 // apply copies validated form values onto a moment. Changing the place drops
@@ -654,7 +629,7 @@ func apply(m *album.Moment, f MomentForm) {
 	m.Verdict, m.Tip, m.Alt = album.Verdict(f.Verdict), f.Tip, f.Alt
 }
 
-// ---- TV opener and slideshows ----
+// ---- TV opener ----
 
 func (s *server) opener(w http.ResponseWriter, r *http.Request, t album.Trip) {
 	v := OpenerView{Page: s.page("opener", t.Name), Trip: links(t), Theme: themeStyle(t.Theme), Summary: t.Summary}
@@ -683,68 +658,4 @@ func (s *server) opener(w http.ResponseWriter, r *http.Request, t album.Trip) {
 		v.HasMap, v.MapRoute, v.MapAria, v.Cities = true, t.Map.OpenerRoute, t.Map.OpenerAria, t.Map.Cities
 	}
 	s.render(w, http.StatusOK, "opener", v)
-}
-
-func (s *server) slideshow(page string) func(http.ResponseWriter, *http.Request, album.Trip) {
-	return func(w http.ResponseWriter, r *http.Request, t album.Trip) {
-		v := SlideshowView{Page: s.page(page, t.Name+": slideshow"), Trip: links(t), Theme: themeStyle(t.Theme), Slides: []Slide{}}
-		v.CloseURL = v.Trip.TimelineURL
-		start := r.URL.Query().Get("m")
-		counts := map[string]int{}
-		for _, p := range t.Photos {
-			counts[p.MomentID]++
-		}
-		for dayNo, d := range t.Days {
-			moments := t.DayMoments(d.Date)
-			if len(moments) == 0 {
-				continue
-			}
-			day := SlideDay{Date: dayFormat(d.Date, "Mon 2"), Weekday: dayFormat(d.Date, "Mon"), City: d.ShortCity, Count: len(moments)}
-			if day.City == "" {
-				day.City = d.City
-			}
-			for _, m := range moments {
-				sl := Slide{
-					Index: len(v.Slides), ID: m.ID, DayIndex: len(v.Days), DayLabel: fmt.Sprintf("Day %d", dayNo+1),
-					Date: day.Date, Time: m.Time, Title: m.Title, Short: m.Short(), Caption: m.Caption,
-					Place: m.Place.Name, City: m.Place.City, PhonePlace: m.Place.PhoneLabel,
-					Verdict: m.Verdict.Label(), Tip: m.Tip,
-				}
-				sl.TVWhen, sl.When = join(sl.DayLabel, m.Time), join(sl.Date, m.Time)
-				if sl.PhonePlace == "" {
-					sl.PhonePlace = join(m.Place.Name, m.Place.City)
-				}
-				sl.Image, sl.HasImage = t.MomentCover(m)
-				sl.Count = counts[m.ID]
-				v.Several = v.Several || sl.Count > 1
-				if lat, lng, ok := album.Position(m.Place.Lat, m.Place.Lng); ok {
-					sl.Lat, sl.Lng, v.Map = &lat, &lng, true
-				}
-				if m.Map != nil && t.HasMap() {
-					sl.HasPin, sl.MapX, sl.MapY = true, m.Map.X, m.Map.Y
-				}
-				if m.ID == start {
-					v.Start = sl.Index
-				}
-				v.Slides = append(v.Slides, sl)
-				day.Stops = append(day.Stops, sl)
-			}
-			v.Days = append(v.Days, day)
-		}
-		if v.HasSlides = len(v.Slides) > 0; v.HasSlides {
-			v.Current = v.Slides[v.Start]
-			startPhoto(&v, t, r.URL.Query().Get("p"))
-		}
-		// json.Marshal escapes <, > and &, so this is safe inside a script element.
-		b, err := json.Marshal(v.Slides)
-		if err != nil {
-			s.fail(w, err)
-			return
-		}
-		v.SlidesJSON = template.JS(b)
-		if t.HasMap() {
-			v.HasMap, v.MapRoute, v.MapAria = true, t.Map.SlideRoute, t.Map.SlideAria
-		}
-		s.render(w, http.StatusOK, page, v)
-	}
 }

@@ -54,12 +54,12 @@ func TestTheme(t *testing.T) {
 	if theme() != saved || tr.Moment("alfama").Time != "09:05" {
 		t.Fatal("theme lost or time not normalised")
 	}
-	for _, p := range []string{"/trips/portugal/play", "/trips/portugal/theme", "/trips/lake-bled/play"} {
+	for _, p := range []string{"/trips/portugal/show", "/trips/portugal/theme", "/trips/lake-bled/show"} {
 		if body := a.get(p, 200); !strings.Contains(body, "--t-bg: #") || strings.Contains(body, "ZgotmplZ") {
 			t.Fatal("theme style missing or filtered on", p)
 		}
 	}
-	if body := a.get("/trips/portugal/play", 200); !strings.Contains(body, "--t-font: &#39;Young Serif&#39;, serif") {
+	if body := a.get("/trips/portugal/show", 200); !strings.Contains(body, "--t-font: 'Young Serif', serif") {
 		t.Fatal("font filtered")
 	}
 }

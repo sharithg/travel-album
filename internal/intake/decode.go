@@ -5,6 +5,10 @@ package intake
 // image.RegisterFormat, by importing it below. Its pixels are turned by the
 // EXIF orientation that album.ReadExif reports, so a decoder that turns them
 // itself must not have one reported.
+//
+// HEIC is the exception: its decoder is not registered for use here but runs in
+// a child process (heic.go), and what is decoded is the JPEG it makes. It is
+// bounded by the same size check and concurrency limit.
 
 import (
 	"bytes"
@@ -34,8 +38,22 @@ type picture struct {
 
 // header reads a picture's size, as stored, without decoding it.
 func header(b []byte) (width, height int, ok bool) {
+	if IsHEIC(b) { // never parsed in this process
+		return 0, 0, false
+	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(b))
 	return cfg.Width, cfg.Height, err == nil && cfg.Width > 0 && cfg.Height > 0
+}
+
+// convert turns a HEIC file into the JPEG the album keeps.
+func convert(ctx context.Context, b []byte) (converted, error) {
+	select {
+	case decodes <- struct{}{}:
+		defer func() { <-decodes }()
+	case <-ctx.Done():
+		return converted{}, ctx.Err()
+	}
+	return runWorker(ctx, b)
 }
 
 // decode calls use with b decoded. A picture that cannot or must not be decoded

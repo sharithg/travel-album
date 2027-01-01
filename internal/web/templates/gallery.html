@@ -1,0 +1,40 @@
+{{define "content"}}
+<main>
+{{template "album-head" .Head}}
+{{template "day-bar" .}}
+<div class="album-wrap album-body" style="--accent: {{.Accent}}">
+{{if .Days}}{{template "day-head" .}}{{end}}
+{{range .Groups}}
+<section class="group{{if .Active}} active{{end}}" id="{{if .Loose}}loose{{else}}g-{{.ID}}{{end}}">
+<div class="group-head">
+<div>
+<h3 tabindex="-1">{{if .Loose}}{{.Title}}{{else}}<a href="{{.ShowURL}}">{{.Title}}</a>{{end}}</h3>
+<p>{{with .Time}}{{.}} · {{end}}{{.CountLabel}}</p>
+</div>
+{{with .EditURL}}<a class="edit" href="{{.}}">Edit<span class="sr-only"> this moment</span></a>{{end}}
+</div>
+{{if or .Tiles .Uncounted}}
+<ul class="grid">
+{{range .Tiles}}<li><a class="thumb{{if .Selected}} selected{{end}}" href="{{.URL}}" aria-label="{{.Label}}"{{if .Selected}} aria-current="true"{{end}}><img src="{{.Image.Small}}" alt="" loading="lazy" decoding="async"{{with .Image.Position}} style="object-position: {{.}}"{{end}}></a></li>
+{{end}}
+{{if .MoreURL}}<li><a class="more" href="{{.MoreURL}}" data-swap>{{.MoreLabel}}</a></li>{{end}}
+{{if .Uncounted}}<li><span class="more uncounted">+{{.Uncounted}}<span class="sr-only"> photos with no picture</span></span></li>{{end}}
+</ul>
+{{else}}<p class="none">No photos yet.</p>{{end}}
+{{if .Range}}<nav class="pager" aria-label="Photos of {{.Title}}">
+{{with .PrevURL}}<a href="{{.}}" data-swap>Previous</a>{{end}}
+<span role="status">{{.Range}}</span>
+{{with .NextURL}}<a href="{{.}}" data-swap>Next</a>{{end}}
+<a class="less" href="{{.LessURL}}" data-swap>Show fewer</a>
+</nav>{{end}}
+</section>
+{{else}}
+<div class="album-empty">
+<h2>{{if .Days}}No photos on this day{{else}}No photos to show yet{{end}}</h2>
+<p>Add photos and they are sorted into their days.</p>
+</div>
+{{end}}
+{{template "album-adds" .}}
+</div>
+</main>
+{{end}}

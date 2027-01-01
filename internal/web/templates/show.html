@@ -1,68 +1,83 @@
 {{define "content"}}
 <style>body { {{.Theme.Style}} }</style>
-<main class="show" style="{{.Theme.Style}}">
 {{if .HasSlides}}
-{{template "exits" .Trip}}
-<div class="show-top">
-<section class="show-panel" aria-label="Current moment">
-{{with .Current}}<div class="show-text">
-<p class="show-when" data-f="tvWhen">{{.TVWhen}}</p>
-<h1>{{.Title}}</h1>
-<p class="show-caption" data-f="caption"{{if not .Caption}} hidden{{end}}>{{.Caption}}</p>
-<div class="show-rec"{{if not (or .Verdict .Tip)}} hidden{{end}}>
-<p class="show-verdict" data-f="verdict"{{if not .Verdict}} hidden{{end}}>{{.Verdict}}</p>
-<p class="show-tip" data-f="tip"{{if not .Tip}} hidden{{end}}>{{.Tip}}</p>
+<main class="story" data-start="{{.Start}}" data-photo="{{.PhotoIndex}}" data-days="{{.DayCount}}" data-album="{{.Trip.TimelineURL}}">
+<header class="story-head">
+<div class="story-brand" data-chrome data-row>
+<a class="round" href="{{.Trip.TripsURL}}" aria-label="My trips" title="My trips">{{template "icon-home"}}</a>
+<div class="story-trip">
+<p class="story-name">{{.Trip.Name}}</p>
+<p class="story-daycount">{{.Current.DayLabel}} of {{.DayCount}}</p>
 </div>
+</div>
+<nav class="story-days" aria-label="Days" data-chrome data-row>
+{{range $i, $d := .Days}}<a class="day" href="{{$d.URL}}" data-first="{{$d.First}}" data-date="{{$d.Date}}"{{if $d.City}} title="{{$d.City}}"{{end}}{{if eq $i $.Current.Day}} aria-current="true"{{end}}>{{$d.Label}}</a>
+{{end}}</nav>
+<div class="story-actions" data-chrome data-row>
+<button type="button" class="round cinema-on" aria-label="Cinema mode" title="Cinema mode" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6H21V18H3ZM3 10H21M8 6L6 10M13 6L11 10M18 6L16 10"/></svg></button>
+<button type="button" class="round fullscreen" aria-label="Full screen" title="Full screen" aria-pressed="false" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg></button>
+<a class="round story-close" href="{{.CloseURL}}" aria-label="Back to the timeline" title="Back to the timeline">{{template "icon-close"}}</a>
+</div>
+</header>
+<div class="stage" data-row>
+<div class="frame" tabindex="0" role="group" aria-label="Photo">
+{{with .Photo}}<img class="photo"{{if .URL}} src="{{.URL}}" alt="{{.Alt}}"{{else}} alt="" hidden{{end}} draggable="false">{{end}}
+<p class="nophoto"{{if .Photo.URL}} hidden{{end}}>No photo for this moment</p>
+</div>
+<div class="over" data-chrome>
+<div class="over-words">
+<p class="over-when">{{.Current.When}}</p>
+<h1>{{.Current.Title}}</h1>
+<p class="over-place"{{if not .Current.Place}} hidden{{end}}>{{template "icon-pin"}}<span>{{.Current.Place}}</span></p>
+</div>
+<div class="over-side">
+<button type="button" class="details-toggle" aria-expanded="false" aria-controls="details"{{if not (or .Current.Caption .Current.Verdict .Current.Tip)}} hidden{{end}}>Details</button>
+<p class="count"{{if not .Photo.URL}} hidden{{end}}>{{add .PhotoIndex 1}} / {{.Current.CountLabel}}</p>
+</div>
+</div>
+{{if .Map}}<div class="story-map" data-chrome>
+<button type="button" class="map-toggle" aria-expanded="true">Map</button>
+{{template "map-corner" .Start}}
 </div>{{end}}
-<div class="show-where">
-{{if $.Map}}{{template "map-corner" (corner $.Start true)}}{{end}}
-{{if .HasMap}}<svg class="show-map" viewBox="0 0 150 345" role="img" aria-label="{{.MapAria}}"{{if not .Current.HasPin}} hidden{{end}}>
-<path class="show-land" d="M81 0L94 55L89 106L79 155L63 210L38 234L37 275L31 292L37 301L54 300L68 294L74 300L58 306L52 329L75 322L86 345H150V0Z"/>
-<path class="show-route" d="{{.MapRoute}}"/>
-<circle class="show-halo" cx="{{.Current.MapX}}" cy="{{.Current.MapY}}" r="17"/><circle class="show-pin" cx="{{.Current.MapX}}" cy="{{.Current.MapY}}" r="11"/>
-</svg>{{end}}
-<div class="show-names">
-<p class="show-place" data-f="place">{{.Current.Place}}</p>
-<p class="show-city" data-f="city">{{.Current.City}}</p>
+<button type="button" class="cinema-off" hidden>Exit cinema</button>
 </div>
-</div>
+<section class="details" id="details" aria-label="About this moment" tabindex="0" data-chrome data-row{{if not (or .Current.Caption .Current.Verdict .Current.Tip)}} hidden{{end}}>
+<p class="details-caption"{{if not .Current.Caption}} hidden{{end}}>{{.Current.Caption}}</p>
+<p class="details-verdict"{{if not .Current.Verdict}} hidden{{end}}>{{.Current.Verdict}}</p>
+<p class="details-tip"{{if not .Current.Tip}} hidden{{end}}>{{.Current.Tip}}</p>
 </section>
-<div class="show-stage">
-<img class="show-photo" {{if .Current.HasImage}}src="{{.Photo.URL}}" alt="{{.Photo.Alt}}"{{else}}alt="" hidden{{end}}>
-<p class="show-nophoto"{{if .Current.HasImage}} hidden{{end}}>No photo for this moment</p>
-<p class="show-count"{{if le .Current.Count 1}} hidden{{end}}>{{add .PhotoIndex 1}} of {{.Current.Count}}</p>
-{{if .Several}}<noscript><div class="show-controls">
-{{if .PrevURL}}<a class="show-step" href="{{.PrevURL}}" aria-label="Previous">{{template "icon-prev"}}</a>{{end}}
-{{if .NextURL}}<a class="show-step" href="{{.NextURL}}" aria-label="Next">{{template "icon-next"}}</a>{{end}}
-</div></noscript>{{end}}
-<div class="show-controls" hidden data-photo="{{.PhotoIndex}}">
-<button type="button" class="show-step" data-step="-1" aria-label="{{if .Several}}Previous{{else}}Previous moment{{end}}">{{template "icon-prev"}}</button>
-<button type="button" class="show-play">Play</button>
-<button type="button" class="show-step" data-step="1" aria-label="{{if .Several}}Next{{else}}Next moment{{end}}">{{template "icon-next"}}</button>
+<div class="story-bar">
+<div class="controls" role="group" aria-label="Playback" data-chrome data-row>
+<a class="round" data-go="prev-moment" aria-label="Previous moment" title="Previous moment"{{if .PrevMomentURL}} href="{{.PrevMomentURL}}"{{end}}><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5V19M18 5L11 12L18 19"/></svg></a>
+<a class="round" data-go="prev" aria-label="Previous photo" title="Previous photo"{{if .PrevURL}} href="{{.PrevURL}}"{{end}}>{{template "icon-prev"}}</a>
+<button type="button" class="round play" aria-label="Play" hidden>{{template "icon-play"}}<svg class="icon icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4H10V20H6ZM14 4H18V20H14Z"/></svg></button>
+<a class="round" data-go="next" aria-label="Next photo" title="Next photo"{{if .NextURL}} href="{{.NextURL}}"{{end}}>{{template "icon-next"}}</a>
+<a class="round" data-go="next-moment" aria-label="Next moment" title="Next moment"{{if .NextMomentURL}} href="{{.NextMomentURL}}"{{end}}><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5V19M6 5L13 12L6 19"/></svg></a>
+<button type="button" class="round speed" hidden>5s</button>
+</div>
+<div class="strip" role="group" aria-label="Photos of this moment" data-chrome data-row>
+<div class="strip-track">
+{{range .Strip}}<a class="thumb" href="{{.URL}}" aria-label="Photo {{.Number}}"{{if .Current}} aria-current="true"{{end}}><img src="{{.Src}}" alt="" loading="lazy" draggable="false"></a>
+{{end}}</div>
 </div>
 </div>
-</div>
-<nav class="show-timeline" aria-label="Trip timeline">
-{{range $d, $day := .Days}}<div class="show-day{{if eq $d $.Current.DayIndex}} is-today{{end}}" style="--n: {{$day.Count}}">
-<h2 class="show-dayhead"><span class="show-date">{{$day.Date}}</span> <span class="show-daycity">{{$day.City}}</span></h2>
-<ol class="show-stops">{{range $day.Stops}}
-<li><a class="stop {{if lt .Index $.Start}}is-past{{else if eq .Index $.Start}}is-current{{else}}is-future{{end}}{{if eq .Index 0}} is-first{{end}}{{if eq (add .Index 1) (len $.Slides)}} is-last{{end}}" href="?m={{.ID}}" aria-label="{{.Title}}"{{if eq .Index $.Start}} aria-current="step"{{end}}>
-<span class="stop-track"><span class="stop-line"></span><span class="stop-lead"></span><span class="stop-dot"></span></span>
-<span class="stop-label">{{.Short}}</span>
-</a></li>{{end}}
-</ol>
-</div>{{end}}
+<nav class="moments" aria-label="Moments of this day" data-chrome data-row>
+{{range .Moments}}<a class="moment" href="{{.URL}}" data-index="{{.Index}}"{{if .Current}} aria-current="true"{{end}}>
+{{if .HasImage}}<img src="{{.Image.Small}}" alt="" loading="lazy">{{else}}<span class="moment-blank"></span>{{end}}
+<span class="moment-meta">{{if .Time}}{{.Time}} · {{end}}{{.CountLabel}}</span>
+<span class="moment-title">{{.Short}}</span>
+</a>{{end}}
 </nav>
-<p class="sr-only" aria-live="polite" id="announce"></p>
+<p class="sr-only" role="status" id="announce"></p>
 {{if .Map}}{{template "map-dialog"}}{{end}}
 <script type="application/json" id="slides">{{.SlidesJSON}}</script>
+</main>
 {{else}}
-<div class="show-empty">
+<main class="story-empty">
 <h1>{{.Trip.Name}}</h1>
 <p>No moments to show yet.</p>
-<a class="btn btn-gold" href="{{.CloseURL}}">Back to the timeline</a>
-<a class="btn btn-gold" href="{{.Trip.TripsURL}}">My trips</a>
-</div>
-{{end}}
+<a class="btn" href="{{.CloseURL}}">Back to the timeline</a>
+<a class="btn" href="{{.Trip.TripsURL}}">My trips</a>
 </main>
+{{end}}
 {{end}}

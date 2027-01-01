@@ -55,3 +55,7 @@ dd { margin: 0; font-size: 18px; font-weight: 700; }
 .use { min-width: 64px; height: 44px; border: 2px solid var(--navy); border-radius: 22px; background: var(--white); font-size: 15px; font-weight: 700; }
 .paste { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
 .paste .btn { height: 52px; }
+
+/* A trip's Drive page sits under the album header. */
+.screen.in-album { padding-top: 22px; }
+.page-title { font-size: 26px; }

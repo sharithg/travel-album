@@ -66,6 +66,7 @@ func setup(t *testing.T) env {
 		t.Fatal(err)
 	}
 	g := drivetest.New(t)
+	g.MaxSide = 640 // still large enough to need a small copy
 	g.Add(drivetest.File{ID: "trip-folder", Name: "Japan photos", Mime: drivetest.Folder})
 	blobs := &blobtest.Memory{}
 	return env{t: t, g: g, url: url, store: store, blobs: blobs, s: service(g, store, blobs), trip: trip.ID}
@@ -299,6 +300,7 @@ func TestSync(t *testing.T) {
 		drivetest.File{ID: "doc", Name: "Plan", Mime: "application/vnd.google-apps.document", Parent: "trip-folder"},
 	)
 	e.link("trip-folder")
+	e.g.Set(func() { e.g.MaxSide = 0 }) // the stored sizes are checked below
 	e.sync()
 	l, tr := e.state()
 	if l.Status != "done" || l.Found != 6 || l.Added != 6 || l.Failed != 0 || l.Skips["video"] != 1 || l.Skips["not a photo"] != 2 || l.LastSuccess == nil {

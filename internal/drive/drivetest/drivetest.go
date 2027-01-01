@@ -71,6 +71,9 @@ type Google struct {
 	Limit       int                   // the next Limit Drive requests are rate limited
 	Fail        func(path string) int // a status to answer with, or 0
 	Before      func(r *http.Request) // runs first, without the lock
+	// MaxSide bounds the long side of thumbnails; 0 = as asked. Small ones
+	// keep tests that do not look at sizes quick, above all with -race.
+	MaxSide int
 
 	// Seen.
 	AuthQuery  url.Values
@@ -172,6 +175,9 @@ func JPEG(w, h, shade int) []byte {
 }
 
 func (g *Google) picture(id string, long int) []byte {
+	if g.MaxSide > 0 { // the caller holds g.mu
+		long = min(long, g.MaxSide)
+	}
 	shade := 0
 	for _, r := range id {
 		shade += int(r)

@@ -270,7 +270,10 @@ func (s *server) addUpload(ctx context.Context, trip, key string, h *multipart.F
 	})
 	switch {
 	case errors.Is(err, intake.ErrNotImage):
-		return p, done, "Not a JPEG, PNG, WebP or GIF picture", false
+		return p, done, "Not a JPEG, PNG, WebP, GIF or HEIC picture", false
+	case errors.Is(err, intake.ErrUnreadable):
+		log.Print("add photo: ", err)
+		return p, done, intake.ErrUnreadable.Error(), false
 	case err != nil:
 		log.Print("add photo: ", err)
 		// With a key the same names are used next time, so nothing is left over.

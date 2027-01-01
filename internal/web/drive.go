@@ -321,6 +321,7 @@ func (s *server) driveDisconnect(w http.ResponseWriter, r *http.Request) {
 type DriveTripView struct {
 	Page
 	Trip                                   TripLinks
+	Head                                   AlbumHead
 	Drive                                  DriveState
 	Linked                                 bool
 	Folder                                 string
@@ -345,6 +346,11 @@ func (s *server) driveTrip(w http.ResponseWriter, r *http.Request, t album.Trip)
 	v := DriveTripView{
 		Page: s.drivePage("drive", t.Name+": Google Drive"), Trip: links(t), Drive: d,
 		FoldersURL: foldersURL(t.ID), SyncURL: self + "/sync", UnlinkURL: self + "/unlink", Status: self + "/status",
+	}
+	v.Album = true
+	if v.Head, _, err = s.head(r, t.ID, "Drive"); err != nil {
+		s.fail(w, err)
+		return
 	}
 	l, err := s.store.DriveLink(r.Context(), t.ID)
 	if errors.Is(err, album.ErrNotFound) {

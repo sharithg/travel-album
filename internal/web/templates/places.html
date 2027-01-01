@@ -1,16 +1,7 @@
 {{define "content"}}
 <main>
-<header class="head on-dark">
-<a class="up" href="{{.Trip.TripsURL}}">{{template "icon-prev"}}My trips</a>
-<h1>{{.Trip.Name}}</h1>
-<p>Places worth remembering</p>
-<nav class="views" aria-label="Trip views">
-<a href="{{.Trip.TimelineURL}}">Timeline</a>
-<a href="{{.Trip.PlacesURL}}" aria-current="page">Saved places</a>
-<a href="{{.Trip.DriveURL}}">Drive</a>
-</nav>
-</header>
-<div class="body">
+{{template "album-head" .Head}}
+<div class="album-wrap body">
 {{if .HasMap}}
 <svg class="map" viewBox="0 0 390 220" role="img" aria-label="{{.MapAria}}">
 <path d="M390 78L330 70L296 84L240 78L184 92L140 108L112 142L66 140L40 134L30 146L34 158L58 160L70 156L64 172L30 182L36 200L8 220H390Z" fill="#E4EBDD"/>

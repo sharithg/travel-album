@@ -1,0 +1,73 @@
+/* The header, tabs and day selector of a trip's pages. It loads after the page's
+   own stylesheet. */
+:root { --album-width: 1120px; --album-pad: 16px; --album-muted-dark: var(--mist-2); }
+@media (min-width: 900px) { :root { --album-pad: 28px; } }
+@media (min-width: 1600px) { :root { --album-width: 1640px; } }
+.album-wrap { width: 100%; max-width: var(--album-width); margin: 0 auto; padding-inline: var(--album-pad); }
+.album-head { background: var(--navy); color: var(--white); padding-top: env(safe-area-inset-top); }
+.album-up { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-top: 8px; font-size: 15px; font-weight: 600; color: var(--album-muted-dark); text-decoration: none; }
+.album-up:hover { color: var(--white); }
+/* On narrow phones the buttons drop below the name. */
+.album-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 8px 0 14px; }
+.album-names { flex: 1 1 190px; min-width: 0; }
+.album-head h1 { font-size: clamp(30px, 5vw, 42px); line-height: 1.05; letter-spacing: -0.02em; }
+.album-names p { margin: 8px 0 0; font-size: 14px; line-height: 1.4; color: var(--mist); }
+.album-tools { display: flex; gap: 8px; flex-shrink: 0; }
+.album-theme { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 26px; background: var(--navy-2); color: var(--white); }
+.album-theme:hover { color: var(--white); }
+.album-show { height: 52px; padding: 0 22px 0 18px; }
+.album-show .icon { width: 17px; height: 17px; }
+.album-tabs { display: flex; overflow-x: auto; scrollbar-width: none; }
+.album-tabs a { flex: 1 0 auto; display: grid; place-items: center; min-height: 48px; padding: 0 8px; border-bottom: 3px solid transparent; color: var(--album-muted-dark); font-size: 15px; font-weight: 600; white-space: nowrap; text-decoration: none; }
+.album-tabs a:hover { color: var(--white); }
+.album-tabs a[aria-current] { color: var(--white); border-bottom-color: var(--gold); }
+.album-tabs a:focus-visible, .day:focus-visible { outline-offset: -3px; }
+@media (min-width: 600px) { .album-tabs a { flex: 0 0 auto; padding: 0 19px; } }
+
+/* Keeps what is scrolled to out from under the day selector. */
+html:has(.daybar) { scroll-padding-top: 130px; }
+.daybar { position: sticky; top: 0; z-index: 10; background: var(--paper); border-bottom: 1px solid var(--line); }
+.days { display: flex; gap: 6px; overflow-x: auto; padding-block: 12px 10px; scroll-padding-inline: var(--album-pad); scrollbar-width: thin; }
+.days li { position: relative; flex: 1 0 84px; max-width: 180px; padding-bottom: 12px; }
+/* The track under the days; the active day's stretch is filled. */
+.days li::after { content: ""; position: absolute; left: 2px; right: 2px; bottom: 0; height: 4px; border-radius: 2px; background: var(--line); }
+.days li:has([aria-current])::after { background: var(--gold); }
+.day { display: flex; flex-direction: column; gap: 3px; height: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); color: var(--navy); text-decoration: none; scroll-initial-target: nearest; }
+.day:not([aria-current]) { scroll-initial-target: none; }
+.day:hover { color: var(--navy); border-color: var(--dash); }
+.day[aria-current] { background: var(--gold); border-color: var(--gold); }
+.weekday { font-size: 12px; font-weight: 600; color: var(--muted); }
+.number { font-family: var(--font-head); font-size: 22px; font-weight: 700; line-height: 1; }
+.tally { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.day[aria-current] .weekday, .day[aria-current] .tally { color: var(--navy); }
+
+.album-body { padding-bottom: 8px; }
+.album-body > .added, .album-body > .review { margin: 16px 0 0; }
+.added { padding: 12px 14px; border-radius: 12px; background: var(--tip); font-weight: 600; line-height: 1.4; }
+.day-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 22px 0 16px; }
+.day-title > div { min-width: 0; }
+.day-title h2 { font-size: 23px; line-height: 1.15; letter-spacing: -0.01em; }
+.day-title h2:focus { outline: none; }
+.day-title h2::after { content: ""; display: block; width: 36px; height: 5px; margin-top: 7px; border-radius: 3px; background: var(--accent, var(--gold)); }
+.day-title p { margin-top: 5px; font-size: 14px; color: var(--muted); }
+.play-day { display: inline-flex; flex-shrink: 0; align-items: center; gap: 7px; height: 44px; padding: 0 16px; border: 2px solid var(--navy); border-radius: 22px; background: var(--white); color: var(--navy); font-size: 14px; font-weight: 700; white-space: nowrap; text-decoration: none; }
+.album-empty { margin: 16px 0 0; padding: 26px 22px; border-radius: 18px; background: var(--white); }
+.album-empty h2 { font-size: 22px; line-height: 1.15; }
+.album-empty p { margin-top: 8px; line-height: 1.4; color: var(--muted); }
+.album-empty .btn { margin-top: 16px; height: 52px; }
+.adds { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.add { display: flex; flex: 1 1 130px; max-width: 260px; align-items: center; justify-content: center; gap: 7px; min-height: 54px; padding: 4px 12px; border: 2px solid var(--navy); border-radius: 27px; color: var(--navy); font-size: 15px; font-weight: 700; text-align: center; text-decoration: none; }
+.pending { margin-top: 10px; font-size: 15px; font-weight: 700; }
+.pending a { display: inline-block; padding: 12px 0; }
+
+@media (min-width: 1600px) {
+  .album-head h1 { font-size: 54px; }
+  .album-names p, .album-up { font-size: 18px; }
+  .album-tabs a { font-size: 19px; min-height: 60px; }
+  .days li { flex-basis: 120px; max-width: 220px; }
+  .weekday, .tally { font-size: 16px; }
+  .number { font-size: 32px; }
+  .day-title h2 { font-size: 34px; }
+  .day-title p, .play-day { font-size: 18px; }
+  html:has(.daybar) { scroll-padding-top: 170px; }
+}
