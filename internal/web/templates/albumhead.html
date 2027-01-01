@@ -9,7 +9,7 @@
 </div>
 <div class="album-tools">
 <a class="album-theme" href="{{.ThemeURL}}" aria-label="Edit trip theme" title="Trip theme"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3A9 9 0 1 0 12 21C14 21 14.5 19.5 13.7 18.2C12.9 16.8 13.8 15.5 15.3 15.5H17.5C19.5 15.5 21 14 21 12C21 7 17 3 12 3Z"/><circle cx="7.5" cy="12" r="1" fill="currentColor"/><circle cx="10" cy="7.8" r="1" fill="currentColor"/><circle cx="15" cy="8" r="1" fill="currentColor"/></svg></a>
-{{if .CanShow}}<a class="btn btn-gold album-show" href="{{.ShowURL}}">{{template "icon-play"}}Show</a>{{end}}
+{{if .CanShow}}<a class="btn btn-gold album-show" href="{{.ShowURL}}" data-play>{{template "icon-play"}}Show</a>{{end}}
 </div>
 </div>
 <nav class="album-tabs" aria-label="Trip views">{{range .Tabs}}<a href="{{.URL}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
@@ -25,7 +25,7 @@
 
 {{define "day-head"}}<div class="day-title">
 <div><h2 id="day-heading" tabindex="-1">{{.Heading}}</h2><p>{{.Summary}}</p></div>
-{{with .PlayDayURL}}<a class="play-day" href="{{.}}">{{template "icon-play"}}Play day</a>{{end}}
+{{with .PlayDayURL}}<a class="play-day" href="{{.}}" data-play>{{template "icon-play"}}Play day</a>{{end}}
 </div>{{end}}
 
 {{define "album-adds"}}<div class="adds"><a class="add" href="{{.AddMomentURL}}">{{template "icon-plus"}}Add a moment</a><a class="add" href="{{.Trip.AddPhotosURL}}">{{template "icon-plus"}}Add photos</a></div>

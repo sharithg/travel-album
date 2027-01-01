@@ -1,0 +1,37 @@
+{{define "content"}}
+<main class="playback-page">
+<div class="playback">
+<h1 id="playback-title">Play slideshow</h1>
+<p class="playback-lead">Pick how much of your trip to revisit.</p>
+<form method="get" action="{{.Trip.TimelineURL}}/playback"{{if .Asked}} data-asked{{end}}{{if .Timed}} data-timed{{end}}>
+<input type="hidden" name="day" value="{{.At.Day}}">
+<input type="hidden" name="m" value="{{.At.Moment}}">
+<input type="hidden" name="p" value="{{.At.Photo}}">
+<fieldset class="modes">
+<legend class="sr-only">Mode</legend>
+{{range .Options}}<label class="option">
+<input type="radio" name="mode" value="{{.Key}}"{{if .Checked}} checked{{end}} data-moment="{{.Moment}}" data-day="{{.Day}}" data-trip="{{.Trip}}">
+<span class="option-words"><b>{{.Name}}</b><small>{{.About}} · <span class="option-count">{{.CountLabel}}</span></small></span>
+<b class="option-time">{{.DurationLabel}}</b>
+</label>
+{{end}}</fieldset>
+<p class="formrow"><label for="scope">Play from</label>
+<select id="scope" name="scope">
+<option value="day"{{if eq .Scope "day"}} selected{{end}}>Selected day</option>
+<option value="moment"{{if eq .Scope "moment"}} selected{{end}}>Selected moment</option>
+<option value="trip"{{if eq .Scope "trip"}} selected{{end}}>Entire trip</option>
+</select></p>
+{{with .Where}}<p class="playback-where">Selected: {{.}}</p>{{end}}
+<p class="formrow"><label for="speed">Time per photo</label>
+<select id="speed" name="speed">
+{{range .Speeds}}<option value="{{.}}"{{if eq . $.Speed}} selected{{end}}>{{.}} seconds</option>
+{{end}}</select></p>
+<div class="playback-footer">
+<a class="playback-cancel" href="{{.CloseURL}}">Cancel</a>
+<button class="btn btn-gold playback-go" name="go" value="1">{{template "icon-play"}}Play</button>
+</div>
+<noscript><button class="playback-update">Update counts and times</button></noscript>
+</form>
+</div>
+</main>
+{{end}}

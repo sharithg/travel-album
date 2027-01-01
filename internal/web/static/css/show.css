@@ -181,3 +181,18 @@
 .story-empty h1 { font-family: var(--t-font); font-weight: var(--t-weight); font-size: 36px; line-height: 1.06; }
 .story-empty p { font-size: 19px; color: var(--t-soft); }
 .story-empty .btn { background: var(--t-accent); color: var(--t-ink); }
+
+/* Highlights and Story: which it is, and the way to all of a moment. */
+.mode-line { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.all-photos { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid rgb(255 255 255 / .45); border-radius: 999px; background: rgb(0 0 0 / .6); color: #fff; text-decoration: none; white-space: nowrap; }
+.all-photos:hover { color: #fff; }
+.story .stage a:focus-visible { outline-color: #fff; box-shadow: 0 0 0 8px rgb(0 0 0 / .65); }
+.ended { position: absolute; z-index: 3; top: 50%; left: 50%; translate: -50% -50%; padding: 12px 20px; border-radius: 999px; background: rgb(0 0 0 / .82); color: #fff; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.story.is-cinema .mode-line { display: none; }
+@media (min-width: 1300px) and (min-height: 700px) { .mode-line, .ended { font-size: 18px; } }
+/* Phones: the words keep their width, and the trip its name. */
+@media (max-width: 599px) {
+  .mode-line { flex-direction: column; align-items: flex-end; gap: 4px; }
+  .story-actions { gap: 4px; }
+  .story-actions .round { width: 40px; height: 40px; }
+}

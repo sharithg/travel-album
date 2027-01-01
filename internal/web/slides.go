@@ -11,6 +11,7 @@ import (
 	"strconv"
 
 	"travel-album/internal/album"
+	"travel-album/internal/pick"
 )
 
 // The slideshow: one page for phones, computers and TVs. It holds the trip's
@@ -25,29 +26,20 @@ type SlidePhoto struct {
 	album.Image
 }
 
-// slidePhotos is a moment's photos in the order they are shown: the cover, then
-// the others as they were taken.
-func slidePhotos(t album.Trip, m album.Moment) []SlidePhoto {
-	ps := t.MomentPhotos(m.ID)
-	if len(ps) == 0 {
-		return nil
+// slidePhotos is the listed photos of a group, ready to show.
+func slidePhotos(t album.Trip, g group, list []int) []SlidePhoto {
+	out := make([]SlidePhoto, len(list))
+	var cover album.Image
+	if g.Cover >= 0 {
+		cover, _ = t.MomentCover(g.Moment)
 	}
-	slices.SortStableFunc(ps, func(a, b album.Photo) int {
-		if a.TakenAt == nil || b.TakenAt == nil {
-			return boolInt(a.TakenAt == nil) - boolInt(b.TakenAt == nil)
-		}
-		return a.TakenAt.Compare(*b.TakenAt)
-	})
-	cover := max(0, slices.IndexFunc(ps, func(p album.Photo) bool { return p.ID == m.CoverID }))
-	first := ps[cover]
-	ps = slices.Insert(slices.Delete(ps, cover, cover+1), 0, first)
-	out := make([]SlidePhoto, len(ps))
-	for i, p := range ps {
+	for i, k := range list {
+		p := g.Photos[k]
 		img := album.Image{URL: p.URL, Alt: p.Alt, Position: p.ObjectPosition, Thumb: p.Thumb}
-		if i == 0 {
-			img, _ = t.MomentCover(m)
+		if k == g.Cover {
+			img = cover
 		} else if img.Alt == "" {
-			img.Alt = fmt.Sprintf("%s, photo %d", m.Title, i+1)
+			img.Alt = fmt.Sprintf("%s, photo %d", g.Moment.Title, k+1)
 		}
 		out[i] = SlidePhoto{p.ID, img}
 	}
@@ -61,20 +53,39 @@ type PhotoPage struct {
 	Photos []SlidePhoto `json:"photos"`
 }
 
-// momentPhotoList is GET /trips/{trip}/moments/{moment}/photos?from=N. It sends
-// the page of photos that holds number N.
-func (s *server) momentPhotoList(w http.ResponseWriter, r *http.Request, t album.Trip) {
-	m := t.Moment(r.PathValue("moment"))
-	if m == nil {
+// momentPhotoList is GET /trips/{trip}/moments/{moment}/photos?from=N&mode=
+// &with=. It sends the page that holds number N of what the mode shows of a
+// moment, with the photo named by with. It reads only the moment's day.
+func (s *server) momentPhotoList(w http.ResponseWriter, r *http.Request) {
+	id, moment, q := r.PathValue("trip"), r.PathValue("moment"), r.URL.Query()
+	t, err := s.store.ShowDay(r.Context(), id, moment)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	groups := groupsOf(t, true)
+	k := slices.IndexFunc(groups, func(g group) bool { return g.ID == moment })
+	if k < 0 {
 		http.NotFound(w, r)
 		return
 	}
-	all := slidePhotos(t, *m)
-	from, _ := strconv.Atoi(r.URL.Query().Get("from"))
-	from = min(max(from, 0), max(len(all)-1, 0)) / stripPage * stripPage
-	page := PhotoPage{Total: len(all), From: from, Photos: []SlidePhoto{}}
-	if len(all) > 0 {
-		page.Photos = all[from:min(from+stripPage, len(all))]
+	mode := playbackOf(q).Mode
+	ids := make([]string, len(t.Photos))
+	for i, p := range t.Photos {
+		ids[i] = p.ID
+	}
+	looks, err := s.looks(r.Context(), id, mode, ids)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	choosePhotos(mode, groups, looks)
+	list := groups[k].shown(q.Get("with"))
+	from, _ := strconv.Atoi(q.Get("from"))
+	from = min(max(from, 0), max(len(list)-1, 0)) / stripPage * stripPage
+	page := PhotoPage{Total: len(list), From: from, Photos: []SlidePhoto{}}
+	if len(list) > 0 {
+		page.Photos = slidePhotos(t, groups[k], list[from:min(from+stripPage, len(list))])
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
@@ -89,7 +100,7 @@ type Slide struct {
 	Index    int         `json:"index"`
 	ID       string      `json:"id"`
 	Day      int         `json:"day"`      // index into SlideshowView.Days
-	DayLabel string      `json:"dayLabel"` // "Day 3"
+	DayLabel string      `json:"dayLabel"` // "Day 3 of 8"
 	Time     string      `json:"time"`
 	When     string      `json:"when"` // "Thu 14 May, 10:05"
 	Title    string      `json:"title"`
@@ -98,24 +109,32 @@ type Slide struct {
 	Place    string      `json:"place"` // "Pena Palace, Sintra"
 	Image    album.Image `json:"image"` // the cover
 	HasImage bool        `json:"hasImage"`
-	Count    int         `json:"count"` // photos of the moment
+	Count    int         `json:"count"`          // photos that play
+	Picked   int         `json:"picked"`         // photos the mode chose
+	All      int         `json:"all"`            // photos of the moment
+	Skip     bool        `json:"skip,omitempty"` // the mode passes over it
+	With     string      `json:"with,omitempty"` // a photo shown besides the chosen
 	Verdict  string      `json:"verdict"`
 	Tip      string      `json:"tip"`
 	Lat      *float64    `json:"lat,omitempty"` // live map; both or neither
 	Lng      *float64    `json:"lng,omitempty"`
 }
 
-// CountLabel is "1 photo" or "8 photos".
-func (s Slide) CountLabel() string { return plural(s.Count, "photo") }
+// CountLabel is "8 photos", or "3 of 8 photos" when the mode shows some.
+func (s Slide) CountLabel() string {
+	if s.Picked < s.All {
+		return fmt.Sprintf("%d of %s", s.Picked, plural(s.All, "photo"))
+	}
+	return plural(s.All, "photo")
+}
 
-// SlideDay is one day that has moments.
+// SlideDay is one day that has slides.
 type SlideDay struct {
-	Date   string // 2026-05-12
-	Label  string // "Tue 12"
-	Number int    // 3 in "Day 3 of 8"
-	City   string
-	First  int    // index of its first moment
-	URL    string // opens that moment
+	Date  string // 2026-05-12
+	Label string // "Tue 12"
+	City  string
+	First int    // index of the first moment that plays
+	URL   string // opens that moment
 }
 
 // StripPhoto is a thumbnail in the strip as first served.
@@ -153,47 +172,79 @@ type SlideshowView struct {
 	PrevMomentURL, NextMomentURL string
 	SlidesJSON                   template.JS // JSON array of Slide
 	CloseURL                     string      // back to the album, at this position
+	Play                         Playback
+	ModeName                     string
+	AllURL                       string // every photo of this moment; "" if shown
+	AllLabel                     string
+	SettingsURL                  string
+	Autoplay                     bool
 }
 
-// position is the moment and photo the address asks for. A photo in a moment
+// position is the slide and photo the address asks for. A photo in a moment
 // wins unless m names another; then m, then day, then the start of the trip.
-// Anything unknown is passed over.
-func position(t album.Trip, v SlideshowView, q url.Values) (slide, photo int) {
+// Anything unknown is passed over. The photo is "" unless asked for.
+func position(t album.Trip, groups []group, q url.Values) (slide int, photo string) {
 	find := func(id string) int {
-		return slices.IndexFunc(v.Slides, func(s Slide) bool { return s.ID == id })
+		return slices.IndexFunc(groups, func(g group) bool { return g.ID == id })
 	}
-	m, p := find(q.Get("m")), t.Photo(q.Get("p"))
-	if p != nil {
-		if k := find(p.MomentID); k >= 0 && (m < 0 || m == k) {
-			all := slidePhotos(t, *t.Moment(p.MomentID))
-			return k, max(0, slices.IndexFunc(all, func(x SlidePhoto) bool { return x.ID == p.ID }))
+	m := find(q.Get("m"))
+	for k, g := range groups {
+		if g.index(q.Get("p")) >= 0 && (m < 0 || m == k) {
+			return k, q.Get("p")
 		}
 	}
 	if m >= 0 {
-		return m, 0
+		return m, ""
 	}
-	for _, d := range v.Days {
-		if d.Date == q.Get("day") {
-			return d.First, 0
+	for k, g := range groups {
+		if g.Day == q.Get("day") && !g.skipped() {
+			return k, ""
 		}
 	}
-	return 0, 0
+	return max(0, slices.IndexFunc(groups, func(g group) bool { return !g.skipped() })), ""
 }
 
 // slideQuery is the query that names a position.
 func slideQuery(v SlideshowView, slide int, photo string) string {
-	return at("", album.Where{Day: v.Days[v.Slides[slide].Day].Date, Moment: v.Slides[slide].ID, Photo: photo})
+	return at("", album.Where{Day: v.Days[v.Slides[slide].Day].Date, Moment: v.Slides[slide].ID, Photo: photo}, v.Play.pairs()...)
+}
+
+// beside is the next slide that plays after k (by = 1) or before it (by = -1),
+// or -1.
+func beside(groups []group, k, by int) int {
+	for k += by; k >= 0 && k < len(groups); k += by {
+		if !groups[k].skipped() {
+			return k
+		}
+	}
+	return -1
 }
 
 // open fills in everything that depends on the position shown.
-func open(v *SlideshowView, t album.Trip, q url.Values) {
-	v.Start, v.PhotoIndex = position(t, *v, q)
+func open(v *SlideshowView, t album.Trip, groups []group, asked string) {
+	g := groups[v.Start]
+	list := g.shown(asked)
+	if k := g.index(asked); k >= 0 {
+		v.PhotoIndex = slices.Index(list, k)
+		if !slices.Contains(g.Picks, k) {
+			v.Slides[v.Start].With = asked
+		}
+	}
+	v.Slides[v.Start].Count = len(list)
 	v.Current = v.Slides[v.Start]
-	photos := slidePhotos(t, *t.Moment(v.Current.ID))
+	photos := slidePhotos(t, g, list)
 	if len(photos) > 0 {
 		v.Photo = photos[v.PhotoIndex]
 	}
-	v.CloseURL = v.Trip.TimelineURL + slideQuery(*v, v.Start, v.Photo.ID)
+	where := album.Where{Day: v.Days[v.Current.Day].Date, Moment: v.Current.ID, Photo: v.Photo.ID}
+	v.CloseURL = at(v.Trip.TimelineURL, where)
+	v.SettingsURL = at(v.Trip.TimelineURL+"/playback", where, "mode", string(v.Play.Mode), "scope", v.Play.Scope, "speed", speedParam(v.Play.Speed))
+	if v.Current.Picked < v.Current.All {
+		every := v.Play
+		every.Mode = pick.Complete
+		v.AllURL = at(v.Trip.ShowURL, where, every.pairs()...)
+		v.AllLabel = "All " + plural(v.Current.All, "photo")
+	}
 
 	from := v.PhotoIndex / stripPage * stripPage
 	for i := from; i < min(from+stripPage, len(photos)); i++ {
@@ -207,22 +258,23 @@ func open(v *SlideshowView, t album.Trip, q url.Values) {
 		}
 	}
 
+	before, after := beside(groups, v.Start, -1), beside(groups, v.Start, 1)
 	switch {
 	case v.PhotoIndex > 0:
 		v.PrevURL = slideQuery(*v, v.Start, photos[v.PhotoIndex-1].ID)
-	case v.Start > 0:
+	case before >= 0:
 		// Back into the moment before, at its last photo.
-		before, last := slidePhotos(t, *t.Moment(v.Slides[v.Start-1].ID)), ""
-		if len(before) > 0 {
-			last = before[len(before)-1].ID
+		last := ""
+		if list := groups[before].shown(""); len(list) > 0 {
+			last = groups[before].Photos[list[len(list)-1]].ID
 		}
-		v.PrevURL = slideQuery(*v, v.Start-1, last)
+		v.PrevURL = slideQuery(*v, before, last)
 	}
-	if v.Start > 0 {
-		v.PrevMomentURL = slideQuery(*v, v.Start-1, "")
+	if before >= 0 {
+		v.PrevMomentURL = slideQuery(*v, before, "")
 	}
-	if v.Start+1 < len(v.Slides) {
-		v.NextMomentURL = slideQuery(*v, v.Start+1, "")
+	if after >= 0 {
+		v.NextMomentURL = slideQuery(*v, after, "")
 		v.NextURL = v.NextMomentURL
 	}
 	if v.PhotoIndex+1 < len(photos) {
@@ -230,45 +282,72 @@ func open(v *SlideshowView, t album.Trip, q url.Values) {
 	}
 }
 
+func speedParam(n int) string {
+	if n == 0 {
+		return ""
+	}
+	return strconv.Itoa(n)
+}
+
 func (s *server) slideshow(w http.ResponseWriter, r *http.Request, t album.Trip) {
+	q := r.URL.Query()
 	v := SlideshowView{
 		Page: s.page("show", t.Name+": slideshow"), Trip: links(t), Theme: themeStyle(t.Theme),
-		Slides: []Slide{}, DayCount: len(t.Days),
+		Slides: []Slide{}, DayCount: len(t.Days), Play: playbackOf(q), Autoplay: q.Get("play") == "1",
 	}
+	v.ModeName = modeText[v.Play.Mode][0]
 	v.CloseURL = v.Trip.TimelineURL
-	counts := map[string]int{}
-	for _, p := range t.Photos {
-		counts[p.MomentID]++
+	groups := groupsOf(t, len(t.Moments) > 0)
+	looks, err := s.looks(r.Context(), t.ID, v.Play.Mode, nil)
+	if err != nil {
+		s.fail(w, err)
+		return
 	}
-	for dayNo, d := range t.Days {
-		moments := t.DayMoments(d.Date)
-		if len(moments) == 0 {
-			continue
+	choosePhotos(v.Play.Mode, groups, looks)
+
+	dayNumbers := map[string]int{}
+	for i, d := range t.Days {
+		dayNumbers[d.Date] = i + 1
+	}
+	for _, g := range groups {
+		no, m := dayNumbers[g.Day], g.Moment
+		if len(v.Days) == 0 || v.Days[len(v.Days)-1].Date != g.Day {
+			v.Days = append(v.Days, SlideDay{Date: g.Day, Label: dayFormat(g.Day, "Mon 2"), City: t.Days[no-1].City, First: -1})
 		}
-		day := SlideDay{Date: d.Date, Label: dayFormat(d.Date, "Mon 2"), Number: dayNo + 1, City: d.City, First: len(v.Slides)}
-		for _, m := range moments {
-			sl := Slide{
-				Index: len(v.Slides), ID: m.ID, Day: len(v.Days), DayLabel: fmt.Sprintf("Day %d", dayNo+1),
-				Time: m.Time, When: join(dayFormat(d.Date, "Mon 2 January"), m.Time),
-				Title: m.Title, Short: m.Short(), Caption: m.Caption, Place: m.Place.PhoneLabel,
-				Count: counts[m.ID], Verdict: m.Verdict.Label(), Tip: m.Tip,
+		day := &v.Days[len(v.Days)-1]
+		if day.First < 0 && !g.skipped() {
+			day.First = len(v.Slides)
+		}
+		sl := Slide{
+			Index: len(v.Slides), ID: g.ID, Day: len(v.Days) - 1, DayLabel: fmt.Sprintf("Day %d of %d", no, v.DayCount),
+			Time: m.Time, When: join(dayFormat(g.Day, "Mon 2 January"), m.Time), Title: m.Title, Short: m.Short(), Caption: m.Caption, Place: m.Place.PhoneLabel,
+			Count: len(g.shown("")), Picked: len(g.Picks), All: len(g.Photos), Skip: g.skipped(),
+			Verdict: m.Verdict.Label(), Tip: m.Tip,
+		}
+		if sl.Place == "" {
+			sl.Place = join(m.Place.Name, m.Place.City)
+		}
+		if g.Loose {
+			if len(g.Photos) > 0 {
+				p := g.Photos[0]
+				sl.Image, sl.HasImage = album.Image{URL: p.URL, Thumb: p.Thumb, Alt: m.Title}, true
 			}
-			if sl.Place == "" {
-				sl.Place = join(m.Place.Name, m.Place.City)
-			}
+		} else {
 			sl.Image, sl.HasImage = t.MomentCover(m)
-			if lat, lng, ok := album.Position(m.Place.Lat, m.Place.Lng); ok {
-				sl.Lat, sl.Lng, v.Map = &lat, &lng, true
-			}
-			v.Slides = append(v.Slides, sl)
 		}
-		v.Days = append(v.Days, day)
+		if lat, lng, ok := album.Position(m.Place.Lat, m.Place.Lng); ok {
+			sl.Lat, sl.Lng, v.Map = &lat, &lng, true
+		}
+		v.Slides = append(v.Slides, sl)
 	}
 	if v.HasSlides = len(v.Slides) > 0; v.HasSlides {
+		var asked string
+		v.Start, asked = position(t, groups, q)
 		for i := range v.Days {
+			v.Days[i].First = max(0, v.Days[i].First)
 			v.Days[i].URL = slideQuery(v, v.Days[i].First, "")
 		}
-		open(&v, t, r.URL.Query())
+		open(&v, t, groups, asked)
 	}
 	// json.Marshal escapes <, > and &, so this is safe inside a script element.
 	b, err := json.Marshal(v.Slides)

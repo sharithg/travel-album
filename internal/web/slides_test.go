@@ -59,8 +59,8 @@ func TestSlidePhotoPages(t *testing.T) {
 		}
 		return p, strings.Join(ids, " ")
 	}
-	if p, ids := page(ms[0].ID, ""); ids != "b a c" || p.Total != 3 || p.Photos[1].Thumb != "/uploads/a-small.jpg" {
-		t.Fatal("cover first, then by time:", ids, p)
+	if p, ids := page(ms[0].ID, ""); ids != "a b c" || p.Total != 3 || p.Photos[0].Thumb != "/uploads/a-small.jpg" {
+		t.Fatal("as taken:", ids, p)
 	}
 	for query, from := range map[string]int{"": 0, "?from=59": 0, "?from=60": 60, "?from=499": 480, "?from=9999": 480, "?from=-1": 0, "?from=x": 0} {
 		p, _ := page(ms[1].ID, query)
@@ -91,15 +91,15 @@ func TestSlidePosition(t *testing.T) {
 		return `href="` + to + `">`
 	}
 	for _, try := range []struct{ query, src, count, prev, next, close string }{
-		{"", "b", "1 / 3 photos", "", q(0, "a"), q(0, "b")},
-		{"?m=" + one + "&p=a", "a", "2 / 3 photos", q(0, "b"), q(0, "c"), q(0, "a")},
-		{"?p=c", "c", "3 / 3 photos", q(0, "a"), q(1, ""), q(0, "c")},
+		{"", "a", "1 / 3 photos", "", q(0, "b"), q(0, "a")},
+		{"?m=" + one + "&p=b", "b", "2 / 3 photos", q(0, "a"), q(0, "c"), q(0, "b")},
+		{"?p=c", "c", "3 / 3 photos", q(0, "b"), q(1, ""), q(0, "c")},
 		{"?m=" + two, "n000", "1 / 500 photos", q(0, "c"), q(1, "n001"), q(1, "n000")},
 		{"?m=" + two + "&p=gone", "n000", "1 / 500 photos", q(0, "c"), q(1, "n001"), q(1, "n000")},
 		{"?m=" + two + "&p=a", "n000", "1 / 500 photos", q(0, "c"), q(1, "n001"), q(1, "n000")},
 		{"?m=nope&p=n250&day=x", "n250", "251 / 500 photos", q(1, "n249"), q(1, "n251"), q(1, "n250")},
 		{"?day=" + days[2], "next", "1 / 1 photo", q(1, "n499"), "", q(2, "next")},
-		{"?day=1999-01-01&m=&p=", "b", "1 / 3 photos", "", q(0, "a"), q(0, "b")},
+		{"?day=1999-01-01&m=&p=", "a", "1 / 3 photos", "", q(0, "b"), q(0, "a")},
 	} {
 		body := a.get("/trips/big/show"+try.query, 200)
 		text := html.UnescapeString(body)

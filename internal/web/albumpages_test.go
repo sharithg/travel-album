@@ -74,7 +74,7 @@ func TestAlbumDayScope(t *testing.T) {
 	if !strings.Contains(body, large.ID) || strings.Contains(body, small.ID) || !strings.Contains(body, "1000 photos") {
 		t.Fatal("the timeline shows the chosen day")
 	}
-	for _, link := range []string{u + "/gallery?day=2026-05-13", u + "/places?day=2026-05-13", u + "/drive?day=2026-05-13", u + "/show?day=2026-05-13"} {
+	for _, link := range []string{u + "/gallery?day=2026-05-13", u + "/places?day=2026-05-13", u + "/drive?day=2026-05-13", u + "/playback?day=2026-05-13"} {
 		if !strings.Contains(body, `href="`+link+`"`) {
 			t.Error("missing", link)
 		}

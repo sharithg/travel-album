@@ -7,7 +7,9 @@
   const $ = (sel) => story.querySelector(sel);
   const all = (sel) => [...story.querySelectorAll(sel)];
   const album = story.dataset.album;
-  const deck = albumDeck(slides, album + '/moments/');
+  const mode = story.dataset.mode;
+  const scope = story.dataset.scope;
+  const deck = albumDeck(slides, album + '/moments/', mode);
   const days = all('.day');
   const frame = $('.frame');
   const img = $('.photo');
@@ -30,16 +32,27 @@
   const remembered = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
   const remember = (key, v) => { try { localStorage.setItem(key, v); } catch { /* not kept */ } };
   const speeds = [3, 5, 8];
-  let seconds = speeds.includes(Number(remembered('album.seconds'))) ? Number(remembered('album.seconds')) : 5;
+  const asked = [Number(story.dataset.speed), Number(remembered('album.seconds'))].find((n) => speeds.includes(n));
+  let seconds = asked ?? 5;
+  let speedNamed = Number(story.dataset.speed) > 0;
 
   const small = (p) => p.Thumb || p.URL;
-  const query = (at, photo) => {
+  const place = (at, photo) => {
     const s = slides[at.i];
     const q = new URLSearchParams({ day: days[s.day].dataset.date, m: s.id });
     if (photo) q.set('p', photo.ID);
+    return q;
+  };
+  // The address of a position, with how the show is playing.
+  const query = (at, photo, how = mode) => {
+    const q = place(at, photo);
+    if (how !== 'complete') q.set('mode', how);
+    if (scope !== 'trip') q.set('scope', scope);
+    if (speedNamed) q.set('speed', seconds);
     return '?' + q;
   };
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const countLabel = (s) => (s.picked < s.all ? `${s.picked} of ${plural(s.all, 'photo')}` : plural(s.all, 'photo'));
 
   // ---- the filmstrip: only the thumbnails in view are in the page ----
 
@@ -142,7 +155,7 @@
     }
     const meta = document.createElement('span');
     meta.className = 'moment-meta';
-    meta.textContent = [s.time, plural(s.count, 'photo')].filter(Boolean).join(' · ');
+    meta.textContent = [s.time, countLabel(s)].filter(Boolean).join(' · ');
     const title = document.createElement('span');
     title.className = 'moment-title';
     title.textContent = s.short;
@@ -180,7 +193,7 @@
   // The words belong to the moment, so change only with it.
   function words() {
     const s = slides[i];
-    $('.story-daycount').textContent = `${s.dayLabel} of ${story.dataset.days}`;
+    $('.story-daycount').textContent = s.dayLabel;
     $('.over-when').textContent = s.when;
     $('.over h1').textContent = s.title;
     $('.over-place span').textContent = s.place;
@@ -251,11 +264,24 @@
     const address = (p) => {
       const q = query(at, p);
       history.replaceState(null, '', q);
-      $('.story-close').href = album + q;
+      $('.story-close').href = `${album}?${place(at, p)}`;
+      const setup = place(at, p);
+      setup.set('mode', mode);
+      setup.set('scope', scope);
+      if (speedNamed) setup.set('speed', seconds);
+      $('.settings').href = `${album}/playback?${setup}`;
+      const every = $('.all-photos');
+      if (every) {
+        every.hidden = s.picked >= s.all;
+        every.textContent = `All ${plural(s.all, 'photo')}`;
+        every.href = `${album}/show${query(at, p, 'complete')}`;
+      }
       link(links.prev, deck.step(at, -1));
       link(links.next, deck.step(at, 1));
-      link(links['prev-moment'], i > 0 ? { i: i - 1, j: 0 } : null);
-      link(links['next-moment'], i + 1 < slides.length ? { i: i + 1, j: 0 } : null);
+      for (const [name, by] of [['prev-moment', -1], ['next-moment', 1]]) {
+        const k = deck.beside(i, by);
+        link(links[name], k < 0 ? null : { i: k, j: 0 });
+      }
     };
     if (!s.count) address();
     deck.photo(i, j).then((p) => {
@@ -284,6 +310,7 @@
   function go(at) {
     if (!at || at.i < 0 || at.i >= slides.length) return;
     clearTimeout(timer);
+    $('.ended').hidden = true;
     const moved = at.i !== i;
     i = at.i;
     j = Math.min(Math.max(0, at.j), deck.count(i) - 1);
@@ -299,8 +326,24 @@
 
   const move = (by) => go(deck.step({ i, j }, by));
   const jump = (k) => go({ i: k, j: 0 }); // a whole moment, to its first photo
+  const jumpBy = (by) => jump(deck.beside(i, by));
 
   // ---- playback ----
+
+  // The photo after this one within the scope being played, or null.
+  function upNext() {
+    const next = deck.step({ i, j }, 1);
+    if (!next || next.i === i) return next;
+    if (scope === 'moment' || (scope === 'day' && slides[next.i].day !== slides[i].day)) return null;
+    return next;
+  }
+
+  // Where the scope being played begins.
+  function scopeStart() {
+    if (scope === 'moment') return { i, j: 0 };
+    const k = slides.findIndex((s) => !s.skip && (scope === 'trip' || s.day === slides[i].day));
+    return { i: k < 0 ? i : k, j: 0 };
+  }
 
   // The time runs from when the photo is on screen.
   function schedule() {
@@ -310,11 +353,13 @@
       if (!playing || here !== turn) return;
       clearTimeout(timer);
       timer = setTimeout(() => {
-        const next = deck.step({ i, j }, 1);
+        const next = upNext();
         if (next) go(next);
         else {
           pause();
-          $('#announce').textContent = 'End of the trip';
+          $('.ended').textContent = `End of the ${scope}`;
+          $('.ended').hidden = false;
+          $('#announce').textContent = `End of the ${scope}`;
         }
       }, seconds * 1000);
     };
@@ -333,8 +378,9 @@
   function play() {
     playing = true;
     showPlaying();
-    // From the very end, start the trip again.
-    if (!deck.step({ i, j }, 1)) go({ i: 0, j: 0 });
+    $('.ended').hidden = true;
+    // From the very end, start the moment, day or trip again.
+    if (!upNext()) go(scopeStart());
     else schedule();
     wake();
   }
@@ -412,13 +458,15 @@
       go({ i, j: Number(el.dataset.k ?? el.getAttribute('aria-label').split(' ')[1] - 1) });
     } else if (el.dataset.go === 'prev') move(-1);
     else if (el.dataset.go === 'next') move(1);
-    else if (el.dataset.go === 'prev-moment') jump(i - 1);
-    else if (el.dataset.go === 'next-moment') jump(i + 1);
+    else if (el.dataset.go === 'prev-moment') jumpBy(-1);
+    else if (el.dataset.go === 'next-moment') jumpBy(1);
     else if (el === playButton) toggle();
     else if (el === speedButton) {
       seconds = speeds[(speeds.indexOf(seconds) + 1) % speeds.length];
+      speedNamed = true;
       remember('album.seconds', seconds);
       showSpeed();
+      history.replaceState(null, '', query({ i }, deck.peek(i, j)));
       if (playing) schedule();
     } else if (el === detailsButton) {
       const open = !story.classList.contains('has-details');
@@ -525,7 +573,7 @@
     } else if (e.key.startsWith('Arrow')) {
       const across = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
       const by = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1;
-      if (across && e.shiftKey) jump(i + by);
+      if (across && e.shiftKey) jumpBy(by);
       else if (across && (onPhoto || cinema())) move(by);
       else if (cinema()) return;
       else if (onPhoto) {
@@ -558,4 +606,7 @@
   moments.scrollTop = 0;
   markNav();
   showPhoto();
+  if (mode !== 'complete') remember('album.mode', mode);
+  // Asked to play: start, once. A reload does not start it again.
+  if ('playNow' in story.dataset) play();
 })();

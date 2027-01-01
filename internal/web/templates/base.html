@@ -14,6 +14,8 @@
 {{if .Script}}<script src="/static/js/{{.Name}}.js" defer></script>{{end}}
 {{if .Album}}<link rel="stylesheet" href="/static/css/album.css">
 <script src="/static/js/album.js" defer></script>{{end}}
+{{if or .Album (eq .Name "show")}}<link rel="stylesheet" href="/static/css/playback.css">
+<script src="/static/js/playback.js" defer></script>{{end}}
 {{if .Map}}<link rel="stylesheet" href="/static/css/map.css">
 <script src="/static/js/map-lib.js" defer></script>
 {{if ne .Name "moment"}}<script src="/static/js/map.js" defer></script>{{else}}<script src="/static/js/map-picker.js" defer></script>{{end}}{{end}}
