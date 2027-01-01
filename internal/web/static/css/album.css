@@ -20,6 +20,7 @@
 .album-tabs { display: flex; overflow-x: auto; scrollbar-width: none; }
 .album-tabs a { flex: 1 0 auto; display: grid; place-items: center; min-height: 48px; padding: 0 8px; border-bottom: 3px solid transparent; color: var(--album-muted-dark); font-size: 15px; font-weight: 600; white-space: nowrap; text-decoration: none; }
 .album-tabs a:hover { color: var(--white); }
+.album-tabs a[aria-current] { scroll-initial-target: nearest; }
 .album-tabs a[aria-current] { color: var(--white); border-bottom-color: var(--gold); }
 .album-tabs a:focus-visible, .day:focus-visible { outline-offset: -3px; }
 @media (min-width: 600px) { .album-tabs a { flex: 0 0 auto; padding: 0 19px; } }

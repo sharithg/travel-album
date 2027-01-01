@@ -19,7 +19,8 @@
 {{/* The day selector of the timeline and gallery. */}}
 {{define "day-bar"}}{{if .Days}}<nav class="daybar" aria-label="Days">
 <ol class="album-wrap days">
-{{range .Days}}<li><a class="day" href="{{.URL}}" data-swap aria-label="{{.Label}}"{{if .Active}} aria-current="true"{{end}}><span class="weekday">{{.Top}}</span><span class="number">{{.Number}}</span><span class="tally">{{.Count}}</span></a></li>
+{{with .All}}<li><a class="day day-bar-all" href="{{.URL}}" data-swap aria-label="{{.Label}}"{{if .Active}} aria-current="true"{{end}}><span class="weekday">{{.Top}}</span><span class="number">{{.Number}}</span><span class="tally">{{.Count}}</span></a></li>
+{{end}}{{range .Days}}<li><a class="day" href="{{.URL}}" data-swap aria-label="{{.Label}}"{{if .Active}} aria-current="true"{{end}}><span class="weekday">{{.Top}}</span><span class="number">{{.Number}}</span><span class="tally">{{.Count}}</span></a></li>
 {{end}}</ol>
 </nav>{{end}}{{end}}
 

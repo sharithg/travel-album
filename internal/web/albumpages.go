@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -31,6 +32,12 @@ type DayChip struct {
 	Top, Number, Count, URL string
 	Label                   string // for screen readers
 	Active                  bool
+}
+
+// DayBar is the day selector. All, if set, is a choice ahead of the days.
+type DayBar struct {
+	Days []DayChip
+	All  *DayChip
 }
 
 // DayCard is a moment on the timeline.
@@ -66,10 +73,10 @@ type Group struct {
 // AlbumView is GET /trips/{trip} and /trips/{trip}/gallery.
 type AlbumView struct {
 	Page
-	Trip              TripLinks
-	Head              AlbumHead
-	Accent            string
-	Days              []DayChip
+	Trip   TripLinks
+	Head   AlbumHead
+	Accent string
+	DayBar
 	Heading, Summary  string
 	PlayDayURL        string
 	AddMomentURL      string
@@ -119,8 +126,7 @@ func carried(d album.DayData) album.Where {
 	return d.At
 }
 
-// albumHead builds the header; active is the label of the current tab. A Map tab
-// would be one more entry here.
+// albumHead builds the header; active is the label of the current tab.
 func albumHead(trip string, d album.DayData, active string) AlbumHead {
 	u, here := tripURL(trip), carried(d)
 	h := AlbumHead{
@@ -132,20 +138,11 @@ func albumHead(trip string, d album.DayData, active string) AlbumHead {
 		h.Meta += " · " + plural(len(d.Days), "day")
 	}
 	for _, t := range []struct{ label, path string }{
-		{"Timeline", ""}, {"Gallery", "/gallery"}, {"Saved places", "/places"}, {"Drive", "/drive"},
+		{"Timeline", ""}, {"Gallery", "/gallery"}, {"Map", "/map"}, {"Saved places", "/places"}, {"Drive", "/drive"},
 	} {
 		h.Tabs = append(h.Tabs, Tab{Label: t.label, URL: at(u+t.path, here), Active: t.label == active})
 	}
 	return h
-}
-
-// head reads the header for a page that loads the rest of the trip itself.
-func (s *server) head(r *http.Request, trip, active string) (AlbumHead, album.Where, error) {
-	d, err := s.store.AlbumIndex(r.Context(), trip, positionOf(r))
-	if err != nil {
-		return AlbumHead{}, album.Where{}, err
-	}
-	return albumHead(trip, d, active), carried(d), nil
 }
 
 func (s *server) timeline(w http.ResponseWriter, r *http.Request) {
@@ -212,6 +209,21 @@ func dayChips(self string, d album.DayData) []DayChip {
 	return out
 }
 
+// selectedDay is the day of the position, which the trip must have.
+func selectedDay(d album.DayData) album.DayCount {
+	i := slices.IndexFunc(d.Days, func(x album.DayCount) bool { return x.Date == d.At.Day })
+	return d.Days[i]
+}
+
+// dayTitle is a day's heading, such as "Tue 12 May · Lisbon".
+func dayTitle(day album.DayCount) string {
+	s := dayFormat(day.Date, "Mon 2 January")
+	if day.City != "" {
+		s += " · " + day.City
+	}
+	return s
+}
+
 // fillDay turns the selected day into cards and gallery groups.
 func fillDay(v *AlbumView, trip, self string, d album.DayData) {
 	show := tripURL(trip) + "/show"
@@ -219,19 +231,11 @@ func fillDay(v *AlbumView, trip, self string, d album.DayData) {
 	if d.At.Day == "" {
 		return
 	}
-	for _, day := range d.Days {
-		if day.Date != d.At.Day {
-			continue
-		}
-		v.Heading = dayFormat(day.Date, "Mon 2 January")
-		if day.City != "" {
-			v.Heading += " · " + day.City
-		}
-		v.Summary = plural(day.Moments, "moment") + " · " + plural(day.Photos, "photo")
-		v.SelectedHasPhotos = day.Photos > 0
-		if day.Moments > 0 {
-			v.PlayDayURL = at(tripURL(trip)+"/playback", album.Where{Day: day.Date}, "scope", scopeDay)
-		}
+	day := selectedDay(d)
+	v.Heading, v.Summary = dayTitle(day), plural(day.Moments, "moment")+" · "+plural(day.Photos, "photo")
+	v.SelectedHasPhotos = day.Photos > 0
+	if day.Moments > 0 {
+		v.PlayDayURL = at(tripURL(trip)+"/playback", album.Where{Day: day.Date}, "scope", scopeDay)
 	}
 	v.LoosePhotos = d.Loose.Stored
 	for _, m := range d.Items {

@@ -284,64 +284,6 @@ func (s *server) build(w http.ResponseWriter, r *http.Request, t album.Trip) {
 	redirect(w, r, tripURL(t.ID))
 }
 
-// ---- places ----
-
-func (s *server) places(w http.ResponseWriter, r *http.Request, t album.Trip) {
-	v := PlacesView{Page: s.page("places", t.Name+": saved places"), Trip: links(t)}
-	v.Album = true
-	head, here, err := s.head(r, t.ID, "Saved places")
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
-	v.Head = head
-	filter := album.Category(r.URL.Query().Get("category"))
-	if !slices.Contains(album.Categories, filter) {
-		filter = ""
-	}
-	v.Tabs = []Tab{{Label: "All", URL: at(v.Trip.PlacesURL, here), Active: filter == ""}}
-	for _, c := range album.Categories {
-		v.Tabs = append(v.Tabs, Tab{Label: string(c), URL: at(v.Trip.PlacesURL+"?category="+string(c), here), Active: filter == c})
-	}
-	counts := map[string]int{}
-	for _, m := range t.OrderedMoments() {
-		if m.Verdict == album.VerdictNone {
-			continue
-		}
-		if m.Map != nil {
-			counts[m.Map.Cluster]++
-		}
-		if filter != "" && m.Place.Category != filter {
-			continue
-		}
-		name := m.Place.ListName
-		if name == "" {
-			name = m.Place.Name
-		}
-		if name == "" {
-			name = m.Title
-		}
-		p := PlaceRow{
-			MomentID: m.ID, Name: name, City: m.Place.City, Category: m.Place.Category,
-			Verdict: strings.ToLower(m.Verdict.Label()), VerdictKey: m.Verdict, Tip: m.Tip, EditURL: editURL(t.ID, m.ID),
-		}
-		p.Image, p.HasImage = t.MomentCover(m)
-		v.Places = append(v.Places, p)
-	}
-	if t.HasMap() {
-		v.HasMap, v.MapRoute = true, t.Map.PlacesRoute
-		var said []string
-		for _, c := range t.Map.Clusters {
-			if n := counts[c.Name]; n > 0 {
-				v.Pins = append(v.Pins, Pin{X: c.X, Y: c.Y, Count: n, Label: c.Name, LabelX: c.LabelX, LabelY: c.LabelY, Anchor: c.Anchor})
-				said = append(said, fmt.Sprintf("%d in %s", n, c.Name))
-			}
-		}
-		v.MapAria = "Map of saved places: " + strings.Join(said, ", ")
-	}
-	s.render(w, http.StatusOK, "places", v)
-}
-
 // ---- moment editor ----
 
 func formFor(m album.Moment) MomentForm {

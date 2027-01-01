@@ -23,11 +23,11 @@ func (s *server) driveRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /drive/connect", s.driveConnect)
 	mux.HandleFunc("POST /drive/disconnect", s.driveDisconnect)
 	mux.HandleFunc("GET /drive/folders", s.driveFolders)
-	mux.HandleFunc("GET /trips/{trip}/drive", s.withTrip(s.driveTrip))
+	mux.HandleFunc("GET /trips/{trip}/drive", s.driveTrip)
 	mux.HandleFunc("GET /trips/{trip}/drive/status", s.driveStatus)
-	mux.HandleFunc("POST /trips/{trip}/drive/link", s.withTrip(s.driveLink))
-	mux.HandleFunc("POST /trips/{trip}/drive/sync", s.withTrip(s.driveSync))
-	mux.HandleFunc("POST /trips/{trip}/drive/unlink", s.withTrip(s.driveUnlink))
+	mux.HandleFunc("POST /trips/{trip}/drive/link", s.driveLink)
+	mux.HandleFunc("POST /trips/{trip}/drive/sync", s.driveSync)
+	mux.HandleFunc("POST /trips/{trip}/drive/unlink", s.driveUnlink)
 	if s.drive.Available() {
 		mux.HandleFunc("GET "+s.drive.Config().RedirectURL.EscapedPath(), s.driveCallback)
 	}
@@ -336,7 +336,21 @@ type DriveTripView struct {
 
 const shownFailures = 8
 
-func (s *server) driveTrip(w http.ResponseWriter, r *http.Request, t album.Trip) {
+// tripName is the trip's ID, name and accent, without its moments and photos.
+func (s *server) tripName(r *http.Request, id string) (album.Trip, error) {
+	d, err := s.store.AlbumIndex(r.Context(), id, album.Where{})
+	return album.Trip{ID: id, Name: d.Name, Accent: d.Accent}, err
+}
+
+// driveTrip reads the header only, not the trip's moments and photos.
+func (s *server) driveTrip(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("trip")
+	index, err := s.store.AlbumIndex(r.Context(), id, positionOf(r))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	t := album.Trip{ID: id, Name: index.Name, Accent: index.Accent}
 	self := tripURL(t.ID) + "/drive"
 	d, err := s.driveState(r, self)
 	if err != nil {
@@ -348,10 +362,7 @@ func (s *server) driveTrip(w http.ResponseWriter, r *http.Request, t album.Trip)
 		FoldersURL: foldersURL(t.ID), SyncURL: self + "/sync", UnlinkURL: self + "/unlink", Status: self + "/status",
 	}
 	v.Album = true
-	if v.Head, _, err = s.head(r, t.ID, "Drive"); err != nil {
-		s.fail(w, err)
-		return
-	}
+	v.Head = albumHead(t.ID, index, "Drive")
 	l, err := s.store.DriveLink(r.Context(), t.ID)
 	if errors.Is(err, album.ErrNotFound) {
 		s.render(w, http.StatusOK, "drive", v)
@@ -397,25 +408,40 @@ func (s *server) driveStatus(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(syncStatus(l, d))
 }
 
-func (s *server) driveSync(w http.ResponseWriter, r *http.Request, t album.Trip) {
-	if err := s.drive.SyncNow(r.Context(), t.ID); err != nil {
+func (s *server) driveSync(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("trip")
+	if _, err := s.tripName(r, id); err != nil {
 		s.fail(w, err)
 		return
 	}
-	redirect(w, r, tripURL(t.ID)+"/drive?msg=queued")
+	if err := s.drive.SyncNow(r.Context(), id); err != nil {
+		s.fail(w, err)
+		return
+	}
+	redirect(w, r, tripURL(id)+"/drive?msg=queued")
 }
 
-func (s *server) driveUnlink(w http.ResponseWriter, r *http.Request, t album.Trip) {
-	if err := s.store.UnlinkDrive(r.Context(), t.ID); err != nil {
+func (s *server) driveUnlink(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("trip")
+	if _, err := s.tripName(r, id); err != nil {
 		s.fail(w, err)
 		return
 	}
-	redirect(w, r, tripURL(t.ID)+"/drive?msg=unlinked")
+	if err := s.store.UnlinkDrive(r.Context(), id); err != nil {
+		s.fail(w, err)
+		return
+	}
+	redirect(w, r, tripURL(id)+"/drive?msg=unlinked")
 }
 
 // driveLink links the trip to a folder chosen in the browser ("folder", "rk") or
 // pasted as a link ("link").
-func (s *server) driveLink(w http.ResponseWriter, r *http.Request, t album.Trip) {
+func (s *server) driveLink(w http.ResponseWriter, r *http.Request) {
+	t, err := s.tripName(r, r.PathValue("trip"))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
 	cleanup, err := parseForm(w, r)
 	defer cleanup()
 	if err != nil {
@@ -480,7 +506,7 @@ var driveSources = []struct{ key, label string }{
 
 func (s *server) driveFolders(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	t, err := s.store.Trip(r.Context(), q.Get("trip"))
+	t, err := s.tripName(r, q.Get("trip"))
 	if err != nil {
 		s.fail(w, err)
 		return

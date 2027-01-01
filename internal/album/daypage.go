@@ -192,17 +192,19 @@ const ranked = `WITH ranked AS (
 
 func readDay(ctx context.Context, tx pgx.Tx, trip string, req DayRequest, d *DayData) error {
 	var m Moment
-	rows, err := tx.Query(ctx, `SELECT id, day::text, time, title, caption, place_name, verdict, tip, coalesce(cover_id, ''),
-			alt, object_position, extra_photos
+	rows, err := tx.Query(ctx, `SELECT id, day::text, time, title, caption, place_name, city, lat, lng, verdict, tip,
+			coalesce(cover_id, ''), alt, object_position, extra_photos
 		FROM moments WHERE trip_id = $1 AND day = $2::text::date ORDER BY time COLLATE "C", position`, trip, d.At.Day)
 	if err != nil {
 		return err
 	}
 	at := map[string]int{}
-	_, err = pgx.ForEachRow(rows, []any{&m.ID, &m.Day, &m.Time, &m.Title, &m.Caption, &m.Place.Name, &m.Verdict, &m.Tip,
-		&m.CoverID, &m.Alt, &m.ObjectPosition, &m.ExtraPhotos}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&m.ID, &m.Day, &m.Time, &m.Title, &m.Caption, &m.Place.Name, &m.Place.City,
+		&m.Place.Lat, &m.Place.Lng, &m.Verdict, &m.Tip, &m.CoverID, &m.Alt, &m.ObjectPosition, &m.ExtraPhotos}, func() error {
 		at[m.ID] = len(d.Items)
-		d.Items = append(d.Items, DayMoment{Moment: m})
+		c := m
+		c.Place.Lat, c.Place.Lng = copyOf(m.Place.Lat), copyOf(m.Place.Lng)
+		d.Items = append(d.Items, DayMoment{Moment: c})
 		return nil
 	})
 	if err != nil {
