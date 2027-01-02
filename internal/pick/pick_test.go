@@ -243,3 +243,97 @@ func TestFavourites(t *testing.T) {
 		t.Error("complete:", got)
 	}
 }
+
+func blank(m Moment, ks ...int) Moment {
+	m.Photos = slices.Clone(m.Photos)
+	for _, k := range ks {
+		m.Photos[k].Blank = true
+	}
+	return m
+}
+
+func TestBlank(t *testing.T) {
+	// The black cover is passed over in both shorter modes, and left in Complete.
+	m := blank(moment("a", 3, time.Hour), 1)
+	m.Cover = 1
+	for mode, want := range map[Mode]int{Highlights: 1, Story: 2, Complete: 3} {
+		got := Select(mode, []Moment{m})[0]
+		if len(got) != want || mode != Complete && slices.Contains(got, 1) {
+			t.Error(mode, "cover:", got)
+		}
+	}
+	// Even as the largest of its stretch, and with fewer shown than are due.
+	m = blank(moment("a", 30, time.Minute), 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
+	m.Photos[2].Width, m.Photos[2].Height = 4000, 3000
+	if got := Select(Story, []Moment{m})[0]; len(got) != 7 || slices.ContainsFunc(got, func(k int) bool { return m.Photos[k].Blank }) {
+		t.Error("among others:", got)
+	}
+	var most []int
+	for k := 1; k < 20; k++ {
+		most = append(most, k)
+	}
+	if got := Select(Story, []Moment{blank(moment("a", 20, time.Minute), most...)})[0]; !slices.Equal(got, []int{0}) {
+		t.Error("one good picture:", got)
+	}
+	// Nothing else: one, the cover if there is one.
+	m = blank(moment("a", 3, time.Hour), 0, 1, 2)
+	m.Cover = 2
+	for _, mode := range []Mode{Highlights, Story} {
+		if got := Select(mode, []Moment{m})[0]; !slices.Equal(got, []int{2}) {
+			t.Error(mode, "all blank:", got)
+		}
+	}
+	m.Cover = -1
+	if got := Select(Story, []Moment{m})[0]; !slices.Equal(got, []int{0}) {
+		t.Error("all blank, no cover:", got)
+	}
+	// A favourite is honoured, blank or not.
+	m = favour(blank(moment("a", 20, time.Minute), 7), 7)
+	for _, mode := range []Mode{Highlights, Story} {
+		if got := Select(mode, []Moment{m})[0]; !slices.Contains(got, 7) {
+			t.Error(mode, "favourite:", got)
+		}
+	}
+}
+
+func TestBlankHighlights(t *testing.T) {
+	var all []int
+	for k := range 40 {
+		all = append(all, k)
+	}
+	dark := blank(moment("a", 40, time.Minute), all...)
+	small := moment("a", 2, time.Minute)
+	// The larger moment is all blank: it takes no place, nor adds to the count.
+	if p := Select(Highlights, []Moment{dark, small}); len(p[0]) != 0 || len(p[1]) != 1 {
+		t.Error("blank moment took a place:", p)
+	}
+	// Also when what there is to show is in no moment.
+	loose := small
+	loose.Loose = true
+	if p := Select(Highlights, []Moment{dark, loose}); len(p[0]) != 0 || len(p[1]) != 1 {
+		t.Error("loose:", p)
+	}
+	// A favourite in it still counts.
+	if p := Select(Highlights, []Moment{favour(dark, 5), small}); !slices.Equal(p[0], []int{5}) {
+		t.Error("favourite:", p)
+	}
+	// A day of nothing else is covered by one, and other days are as before.
+	other := moment("b", 20, time.Minute)
+	p := Select(Highlights, []Moment{dark, dark, other})
+	if total(p[:2]) != 1 || !reflect.DeepEqual(p[2], Select(Highlights, []Moment{other})[0]) {
+		t.Error("blank day:", p)
+	}
+}
+
+// A picture that scores 0 without being blank, or has not been looked at, is
+// chosen as before.
+func TestSoftIsNotBlank(t *testing.T) {
+	m := sharpened(3, func(i int) float64 { return []float64{.07, 0, .07}[i] })
+	m.Cover = 1
+	if got := Select(Story, []Moment{m})[0]; !slices.Equal(got, []int{0, 1, 2}) {
+		t.Error(got)
+	}
+	if got := Select(Highlights, []Moment{m})[0]; !slices.Equal(got, []int{1}) {
+		t.Error("cover:", got)
+	}
+}

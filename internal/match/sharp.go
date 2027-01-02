@@ -17,6 +17,34 @@ const (
 	sharpFloor  = 16 // added to a tile's spread, so that faint detail cannot score high
 )
 
+// blankRange is the spread of brightness, in levels of 255, under which there is
+// nothing to see. Sensor noise averaged into a Thumb spreads under 5.
+const blankRange = 8
+
+// Blank reports whether a print's Thumb shows nothing at all: a covered lens, a
+// white-out, a flat colour. It is for pictures whose Sharpness is 0, which fog,
+// a plain sky and dim scenes also score, though there is something in those to
+// see. All but the darkest and lightest hundredth of the pixels must be close in
+// brightness. A thumb that is not one is not known to be blank.
+func Blank(thumb []byte) bool {
+	if len(thumb) < Side*Side {
+		return false
+	}
+	var count [256]int
+	for _, v := range thumb[:Side*Side] {
+		count[v]++
+	}
+	// at is the brightness that n pixels are darker than.
+	at := func(n int) (v int) {
+		for seen := count[0]; seen <= n; seen += count[v] {
+			v++
+		}
+		return v
+	}
+	const odd = Side * Side / 100
+	return at(Side*Side-1-odd)-at(odd) < blankRange
+}
+
 // Sharpness says how crisp a picture's edges are; larger is sharper. It is 0 for
 // a picture with nothing to judge by, such as a flat colour or plain noise, and
 // above 0 otherwise.

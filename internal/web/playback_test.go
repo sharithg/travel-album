@@ -214,6 +214,52 @@ func TestOutsideSelection(t *testing.T) {
 	}
 }
 
+// Only a photo measured as 0 with nothing in its thumb is blank, and Highlights
+// passes it over.
+func TestStoredBlank(t *testing.T) {
+	a := newApp(t)
+	ctx := context.Background()
+	trip, err := a.store.Create(ctx, album.Trip{Name: "Dark"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	black := make([]byte, match.ThumbLen)
+	foggy := make([]byte, match.ThumbLen)
+	for i := range match.Side * match.Side {
+		foggy[i] = byte(160 + i/match.Side/4)
+	}
+	ids := []string{"black", "fog", "unmeasured", "unread"}
+	for i, print := range []match.Print{{Thumb: black}, {Thumb: foggy}, {Thumb: black}, {}} {
+		at := time.Date(2026, 5, 12, 9, i, 0, 0, time.UTC)
+		print.Width, print.Height = 4000, 3000
+		_, err := a.store.Admit(ctx, trip.ID, album.Incoming{
+			Photo: album.Photo{ID: ids[i], URL: "/uploads/" + ids[i] + ".jpg", TakenAt: &at, Day: "2026-05-12"},
+			Print: print, Force: true, Source: album.SourceDevice,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.exec(`UPDATE photo_prints SET sharpness = NULL WHERE photo_id = 'unmeasured'`)
+	looks, err := a.store.Looks(ctx, trip.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range ids {
+		if got := looks[id].Blank; got != (id == "black") {
+			t.Error(id, "blank:", got)
+		}
+	}
+	if err := a.store.BuildTimeline(ctx, trip.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	moment := a.trip(trip.ID).Moments[0]
+	got := a.photoIDs("/trips/" + trip.ID + "/moments/" + moment.ID + "/photos?mode=highlights")
+	if len(got) != 1 || got[0] == "black" {
+		t.Error("highlights:", got)
+	}
+}
+
 // Stored prints and pairs keep look-alikes out of Story.
 func TestStoredLooks(t *testing.T) {
 	a := newApp(t)
@@ -226,7 +272,7 @@ func TestStoredLooks(t *testing.T) {
 		at := time.Date(2026, 5, 12, 9, i*30, 0, 0, time.UTC)
 		_, err := a.store.Admit(ctx, trip.ID, album.Incoming{
 			Photo: album.Photo{ID: id, URL: "/uploads/" + id + ".jpg", TakenAt: &at, Day: "2026-05-12"},
-			Print: match.Print{Width: 4000, Height: 3000, Thumb: make([]byte, match.ThumbLen), PHash: 1 << 63, DHash: 7},
+			Print: match.Print{Width: 4000, Height: 3000, Thumb: make([]byte, match.ThumbLen), PHash: 1 << 63, DHash: 7, Sharpness: .05},
 			Force: true, Source: album.SourceDevice,
 		})
 		if err != nil {

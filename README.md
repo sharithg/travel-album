@@ -89,7 +89,9 @@ the rest over its time, preferring larger pictures and ones that look different.
 They pass over photos that look alike, and ones much blurrier than a neighbour,
 the cover too (`internal/pick`). Story takes up to 24 favourites of a moment;
 Highlights still covers every day, with at most 5 a day. Two favourites that look
-alike are both shown. They leave nothing out of the album. Play the
+alike are both shown. A picture with nothing to see, such as one taken with the
+lens covered, is shown only when its moment has nothing else, unless it is a
+favourite. They leave nothing out of the album. Play the
 selected moment, the selected day or the entire trip, which goes by way of the
 opener, at 3, 5 or 8 seconds a photo; it stops at the end of what was chosen.
 The browser remembers the mode and speed. Cinema mode leaves only the photo.

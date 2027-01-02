@@ -25,6 +25,13 @@
 //     like this, between neighbours in one moment, so that a night of soft
 //     pictures is not shut out. A blurred picture is still taken rather than show
 //     less than is due.
+//   - Blank. A picture with nothing to see, such as one taken with the lens
+//     covered, is passed over, the cover too, even if that shows less than is
+//     due. One is taken only from a moment that would otherwise show nothing:
+//     the cover, or else the first. In Highlights a blank picture counts for
+//     nothing in sharing a day out, so a moment of them takes no place unless
+//     the whole day is blank, and then the day gives one. A blank favourite is
+//     a favourite like any other. A picture not yet looked at is not blank.
 //   - Never two alike, favourites apart: not a pair the duplicate check knows,
 //     not two frames taken within two seconds, not two whose prints are close. So
 //     a moment of one burst gives one photo, however many it was due.
@@ -65,6 +72,7 @@ type Photo struct {
 	Like         []string // photos the duplicate check pairs with this one
 	Favourite    bool     // the person marked it
 	Sharpness    float64  // match.Sharpness; 0 = not known, and never held against it
+	Blank        bool     // there is nothing to see in it
 }
 
 // Moment is the photos of one moment, or of a day's photos in none.
@@ -138,17 +146,30 @@ func storyCount(n int) int {
 // highlightShares divides a day's highlights between its moments: one each to
 // the largest while they last, then by size.
 func highlightShares(moments []Moment, day []int) []int {
-	size := func(i int) int { return len(moments[day[i]].Photos) }
+	// A moment's size is of the photos worth showing.
+	sizes := make([]int, len(day))
+	size := func(i int) int { return sizes[i] }
 	total, marked := 0, 0
 	favs := make([]int, len(day))
 	order := make([]int, len(day))
 	for i := range day {
 		order[i] = i
+		for _, p := range moments[day[i]].Photos {
+			if !p.Blank || p.Favourite {
+				sizes[i]++
+			}
+		}
 		total += size(i)
 		favs[i] = favourites(moments[day[i]])
 		marked += favs[i]
 	}
 	budget := max(min(total, highlightMost, (total+highlightEvery-1)/highlightEvery), min(marked, highlightMost))
+	if total == 0 { // a day with nothing but blanks is still covered
+		for i := range day {
+			sizes[i] = len(moments[day[i]].Photos)
+			budget = max(budget, min(1, sizes[i]))
+		}
+	}
 	loose := func(i int) int {
 		if moments[day[i]].Loose {
 			return 1
@@ -230,7 +251,7 @@ func choose(m Moment, n int) []int {
 	var taken []int
 	has := func(k int) bool { return slices.Contains(taken, k) }
 	fits := func(k int) bool {
-		return !has(k) && !slices.ContainsFunc(taken, func(t int) bool { return alike(m.Photos[t], m.Photos[k]) })
+		return !m.Photos[k].Blank && !has(k) && !slices.ContainsFunc(taken, func(t int) bool { return alike(m.Photos[t], m.Photos[k]) })
 	}
 	sharp := func(k int) bool { return !soft[k] && fits(k) }
 	marked := func(k int) bool { return m.Photos[k].Favourite && !has(k) }
@@ -325,6 +346,14 @@ func choose(m Moment, n int) []int {
 		spread(sharp)
 		fill(sharp)
 		fill(fits)
+	}
+	// A blank picture only where there is nothing else.
+	if len(taken) == 0 {
+		k := 0
+		if c := m.Cover; c >= 0 && c < len(m.Photos) {
+			k = c
+		}
+		taken = append(taken, k)
 	}
 	slices.Sort(taken)
 	return taken

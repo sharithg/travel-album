@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"travel-album/internal/match"
 )
 
 // The slideshow's reads: what choosing photos needs of their prints, and one day
@@ -23,7 +25,8 @@ type Look struct {
 	Hashed        bool // the hashes tell something
 	PHash, DHash  uint64
 	Like          []string // photos it is paired with
-	Sharpness     float64  // 0 = not known
+	Sharpness     float64  // 0 = not known, or nothing to judge by
+	Blank         bool     // measured, and there is nothing to see
 }
 
 // Looks reads the prints and pairs of a trip's photos, by photo ID: of those
@@ -31,7 +34,8 @@ type Look struct {
 func (s *Store) Looks(ctx context.Context, tripID string, ids []string) (map[string]Look, error) {
 	out := map[string]Look{}
 	err := s.read(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT photo_id, width, height, thumb IS NOT NULL AND NOT low_detail, phash, dhash, coalesce(sharpness, 0)
+		rows, err := tx.Query(ctx, `SELECT photo_id, width, height, thumb IS NOT NULL AND NOT low_detail, phash, dhash, coalesce(sharpness, 0),
+				CASE WHEN sharpness = 0 THEN thumb END
 			FROM photo_prints WHERE trip_id = $1 AND ($2::text[] IS NULL OR photo_id = ANY($2))`, tripID, ids)
 		if err != nil {
 			return err
@@ -39,8 +43,10 @@ func (s *Store) Looks(ctx context.Context, tripID string, ids []string) (map[str
 		var id string
 		var l Look
 		var p, d int64
-		if _, err := pgx.ForEachRow(rows, []any{&id, &l.Width, &l.Height, &l.Hashed, &p, &d, &l.Sharpness}, func() error {
+		var thumb []byte // only of a photo measured as 0
+		if _, err := pgx.ForEachRow(rows, []any{&id, &l.Width, &l.Height, &l.Hashed, &p, &d, &l.Sharpness, &thumb}, func() error {
 			c := l
+			c.Blank = match.Blank(thumb)
 			c.PHash, c.DHash = uint64(p), uint64(d)
 			out[id] = c
 			return nil

@@ -3,6 +3,7 @@ package match
 import (
 	"bytes"
 	"image"
+	"image/color"
 	"image/draw"
 	"image/jpeg"
 	"math"
@@ -132,6 +133,51 @@ func TestSharpness(t *testing.T) {
 		if got := Sharpness(img); got != 0 {
 			t.Error(name, "has nothing to judge:", got)
 		}
+	}
+}
+
+// What scores 0 is not all blank.
+func TestBlank(t *testing.T) {
+	grad := func(from, to int) *image.RGBA {
+		img := flat(0)
+		for y := range 1200 {
+			v := uint8(from + (to-from)*y/1199)
+			draw.Draw(img, image.Rect(0, y, 1600, y+1), image.NewUniform(color.Gray{Y: v}), image.Point{}, draw.Src)
+		}
+		return img
+	}
+	faded := func(k, base float64) *image.RGBA {
+		return changed(blocks(1), func(v float64) float64 { return base + v*k })
+	}
+	// A few stray bright pixels do not make a black frame something to see.
+	hot := flat(0)
+	draw.Draw(hot, image.Rect(100, 100, 140, 140), image.White, image.Point{}, draw.Src)
+	for _, c := range []struct {
+		name  string
+		img   *image.RGBA
+		blank bool
+	}{
+		{"black", flat(0), true},
+		{"black with noise", noisy(flat(6), 6, 1), true},
+		{"black with stray pixels", hot, true},
+		{"white", flat(255), true},
+		{"flat colour", flat(140), true},
+		{"noise", noisy(flat(120), 12, 2), true},
+		{"plain sky", grad(140, 210), false},
+		{"faint sky", grad(170, 195), false},
+		{"fog", faded(.1, 170), false},
+		{"dim", faded(.08, 2), false},
+	} {
+		if got := Blank(Of(c.img).Thumb); got != c.blank {
+			t.Error(c.name, "blank:", got)
+		}
+		// Blank frames are among what cannot be judged, and so are soft ones.
+		if got := Sharpness(c.img); c.name != "black with stray pixels" && got != 0 {
+			t.Error(c.name, "sharpness:", got)
+		}
+	}
+	if Blank(nil) {
+		t.Error("no thumb")
 	}
 }
 
