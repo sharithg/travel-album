@@ -53,9 +53,13 @@ type DayCard struct {
 
 // Tile is one photo of the gallery.
 type Tile struct {
-	URL, Label string
+	ID         string
+	URL        string
+	Name       string // what the photo is called
 	Image      album.Image
 	Selected   bool
+	Favourite  bool
+	MarkAction string // where the mark is posted, when marking
 }
 
 // Group is a moment in the gallery, or the day's photos in no moment.
@@ -65,6 +69,7 @@ type Group struct {
 	Tiles                       []Tile
 	MoreURL, MoreLabel          string // "+12 photos"
 	Uncounted                   int    // counted photos with no image
+	Anchor                      string // element ID, if not that of the moment
 	Range                       string // "49 to 96 of 1000", when paged
 	PrevURL, NextURL, LessURL   string
 	ShowURL, EditURL            string
@@ -88,6 +93,15 @@ type AlbumView struct {
 	Notice            string
 	Review            Review
 	SelectedHasPhotos bool
+
+	// The gallery's filter and marking.
+	Filter           string // "", favDay or favTrip
+	Filters          []Tab
+	Marking          bool
+	MarkURL          string // into marking, or out of it
+	Back             string // this page, to return to after marking
+	Range            string // of the filtered list, when paged
+	PrevURL, NextURL string
 }
 
 func positionOf(r *http.Request) album.Where {
@@ -164,6 +178,14 @@ func (s *server) dayPage(w http.ResponseWriter, r *http.Request, name string) {
 		req.Tiles, req.PageSize = galleryTiles, galleryPage
 		req.Page, req.LoosePage = page("page"), page("loose")
 	}
+	filter, marking := "", false
+	if name == "gallery" {
+		if f := r.URL.Query().Get("fav"); f == favDay || f == favTrip {
+			// The moments themselves are not shown.
+			filter, req.Tiles, req.PageSize = f, 0, 0
+		}
+		marking = r.URL.Query().Get("mark") == "1"
+	}
 	d, err := s.store.AlbumDay(r.Context(), id, req)
 	if err != nil {
 		s.fail(w, err)
@@ -191,8 +213,44 @@ func (s *server) dayPage(w http.ResponseWriter, r *http.Request, name string) {
 	if name == "gallery" {
 		self += "/gallery"
 	}
-	v.Days = dayChips(self, d)
-	fillDay(&v, id, self, d)
+	chips := self
+	if name == "gallery" {
+		v.Filter, v.Marking, v.Back = filter, marking, r.URL.RequestURI()
+		mark := ""
+		if marking {
+			mark = "1"
+		}
+		self = at(self, album.Where{}, "fav", filter, "mark", mark)
+		// A day chosen from the whole trip's favourites leaves them.
+		day := filter
+		if day == favTrip {
+			day = ""
+		}
+		chips = at(chips, album.Where{}, "fav", day, "mark", mark)
+		filterLinks(&v, id, carried(d), r.URL)
+	}
+	v.Days = dayChips(chips, d)
+	if filter == favTrip {
+		for i := range v.Days {
+			v.Days[i].Active = false
+		}
+	}
+	if filter == "" {
+		fillDay(&v, id, self, d)
+	} else {
+		v.AddMomentURL = at(v.Trip.AddMomentURL, album.Where{Day: d.At.Day})
+		if err := s.fillFavourites(r, &v, id, self, d); err != nil {
+			s.fail(w, err)
+			return
+		}
+	}
+	if marking {
+		for _, g := range v.Groups {
+			for i := range g.Tiles {
+				g.Tiles[i].MarkAction = favouriteURL(id, g.Tiles[i].ID)
+			}
+		}
+	}
 	s.render(w, http.StatusOK, name, v)
 }
 
@@ -289,7 +347,7 @@ func fillGroup(g *Group, m album.DayMoment, number int, show, self string, here 
 			alt = fmt.Sprintf("%s, photo %d", g.Title, m.Start+i+1)
 		}
 		t := Tile{
-			URL: p.URL, Label: "Open " + alt, Selected: p.ID == selected,
+			ID: p.ID, URL: p.URL, Name: alt, Selected: p.ID == selected, Favourite: p.Favourite,
 			Image: album.Image{URL: p.URL, Thumb: p.Thumb, Position: p.ObjectPosition},
 		}
 		if show != "" {

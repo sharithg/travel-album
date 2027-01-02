@@ -23,6 +23,7 @@ type Look struct {
 	Hashed        bool // the hashes tell something
 	PHash, DHash  uint64
 	Like          []string // photos it is paired with
+	Sharpness     float64  // 0 = not known
 }
 
 // Looks reads the prints and pairs of a trip's photos, by photo ID: of those
@@ -30,7 +31,7 @@ type Look struct {
 func (s *Store) Looks(ctx context.Context, tripID string, ids []string) (map[string]Look, error) {
 	out := map[string]Look{}
 	err := s.read(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT photo_id, width, height, thumb IS NOT NULL AND NOT low_detail, phash, dhash
+		rows, err := tx.Query(ctx, `SELECT photo_id, width, height, thumb IS NOT NULL AND NOT low_detail, phash, dhash, coalesce(sharpness, 0)
 			FROM photo_prints WHERE trip_id = $1 AND ($2::text[] IS NULL OR photo_id = ANY($2))`, tripID, ids)
 		if err != nil {
 			return err
@@ -38,7 +39,7 @@ func (s *Store) Looks(ctx context.Context, tripID string, ids []string) (map[str
 		var id string
 		var l Look
 		var p, d int64
-		if _, err := pgx.ForEachRow(rows, []any{&id, &l.Width, &l.Height, &l.Hashed, &p, &d}, func() error {
+		if _, err := pgx.ForEachRow(rows, []any{&id, &l.Width, &l.Height, &l.Hashed, &p, &d, &l.Sharpness}, func() error {
 			c := l
 			c.PHash, c.DHash = uint64(p), uint64(d)
 			out[id] = c
@@ -101,12 +102,12 @@ func (s *Store) ShowDay(ctx context.Context, tripID, moment string) (Trip, error
 			return err
 		}
 		var p Photo
-		rows, err = tx.Query(ctx, `SELECT id, url, thumb_url, alt, object_position, taken_at, coalesce(day::text, ''), coalesce(moment_id, '')
+		rows, err = tx.Query(ctx, `SELECT id, url, thumb_url, alt, object_position, taken_at, coalesce(day::text, ''), coalesce(moment_id, ''), favourite
 			FROM photos WHERE trip_id = $1 AND day = $2::text::date ORDER BY position`, tripID, day)
 		if err != nil {
 			return err
 		}
-		_, err = pgx.ForEachRow(rows, []any{&p.ID, &p.URL, &p.Thumb, &p.Alt, &p.ObjectPosition, &p.TakenAt, &p.Day, &p.MomentID}, func() error {
+		_, err = pgx.ForEachRow(rows, []any{&p.ID, &p.URL, &p.Thumb, &p.Alt, &p.ObjectPosition, &p.TakenAt, &p.Day, &p.MomentID, &p.Favourite}, func() error {
 			c := p
 			c.TakenAt = copyOf(p.TakenAt)
 			t.Photos = append(t.Photos, c)

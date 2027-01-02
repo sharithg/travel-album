@@ -182,7 +182,7 @@ func locate(ctx context.Context, tx pgx.Tx, trip string, want Where) (DayData, e
 // order the slideshow shows them: the cover, then as taken. $1 is the trip and
 // $2 the day. Photos in no moment have an empty group.
 const ranked = `WITH ranked AS (
-	SELECT coalesce(p.moment_id, '') AS grp, p.id, p.url, p.thumb_url, p.alt, p.object_position,
+	SELECT coalesce(p.moment_id, '') AS grp, p.id, p.url, p.thumb_url, p.alt, p.object_position, p.favourite,
 		count(*) OVER (PARTITION BY p.moment_id) AS n,
 		row_number() OVER (PARTITION BY p.moment_id
 			ORDER BY coalesce(p.id = m.cover_id, false) DESC, p.taken_at NULLS LAST, p.position) - 1 AS i
@@ -214,7 +214,7 @@ func readDay(ctx context.Context, tx pgx.Tx, trip string, req DayRequest, d *Day
 	var grp string
 	var n, i int
 	var p Photo
-	scan := []any{&grp, &p.ID, &p.URL, &p.Thumb, &p.Alt, &p.ObjectPosition, &n, &i}
+	scan := []any{&grp, &p.ID, &p.URL, &p.Thumb, &p.Alt, &p.ObjectPosition, &p.Favourite, &n, &i}
 	group := func() *DayMoment {
 		if grp == "" {
 			return &d.Loose
@@ -233,7 +233,7 @@ func readDay(ctx context.Context, tx pgx.Tx, trip string, req DayRequest, d *Day
 		}
 		return nil
 	}
-	rows, err = tx.Query(ctx, ranked+`SELECT grp, id, url, thumb_url, alt, object_position, n, i FROM ranked WHERE i < $3 ORDER BY grp, i`,
+	rows, err = tx.Query(ctx, ranked+`SELECT grp, id, url, thumb_url, alt, object_position, favourite, n, i FROM ranked WHERE i < $3 ORDER BY grp, i`,
 		trip, d.At.Day, req.Tiles)
 	if err != nil {
 		return err
@@ -267,7 +267,7 @@ func readDay(ctx context.Context, tx pgx.Tx, trip string, req DayRequest, d *Day
 		}
 		number = min(number, (g.Stored+req.PageSize-1)/req.PageSize)
 		g.Start, g.Photos = (number-1)*req.PageSize, nil
-		rows, err := tx.Query(ctx, ranked+`SELECT grp, id, url, thumb_url, alt, object_position, n, i FROM ranked
+		rows, err := tx.Query(ctx, ranked+`SELECT grp, id, url, thumb_url, alt, object_position, favourite, n, i FROM ranked
 			WHERE grp = $3 AND i >= $4 AND i < $5 ORDER BY i`, trip, d.At.Day, id, g.Start, g.Start+req.PageSize)
 		if err != nil {
 			return 0, err

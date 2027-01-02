@@ -293,12 +293,12 @@ func loadTrip(ctx context.Context, tx pgx.Tx, id string) (Trip, error) {
 	}
 
 	var p Photo
-	rows, err = tx.Query(ctx, `SELECT id, url, thumb_url, alt, object_position, taken_at, lat, lng, coalesce(day::text, ''), coalesce(moment_id, ''), day_chosen
+	rows, err = tx.Query(ctx, `SELECT id, url, thumb_url, alt, object_position, taken_at, lat, lng, coalesce(day::text, ''), coalesce(moment_id, ''), day_chosen, favourite
 		FROM photos WHERE trip_id = $1 ORDER BY position`, id)
 	if err != nil {
 		return Trip{}, err
 	}
-	_, err = pgx.ForEachRow(rows, []any{&p.ID, &p.URL, &p.Thumb, &p.Alt, &p.ObjectPosition, &p.TakenAt, &p.Lat, &p.Lng, &p.Day, &p.MomentID, &p.DayChosen}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&p.ID, &p.URL, &p.Thumb, &p.Alt, &p.ObjectPosition, &p.TakenAt, &p.Lat, &p.Lng, &p.Day, &p.MomentID, &p.DayChosen, &p.Favourite}, func() error {
 		c := p
 		c.TakenAt, c.Lat, c.Lng = copyOf(p.TakenAt), copyOf(p.Lat), copyOf(p.Lng)
 		t.Photos = append(t.Photos, c)

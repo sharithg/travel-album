@@ -203,6 +203,12 @@ func (s *Store) KeepOne(ctx context.Context, tripID, keep, drop string) (old []s
 			) f WHERE sha256 <> '' OR md5 <> '' ON CONFLICT DO NOTHING`, tripID, drop, keep); err != nil {
 			return err
 		}
+		// The mark is the user's: it stays on the one kept.
+		if gone.Favourite {
+			if _, err := tx.Exec(ctx, `UPDATE photos SET favourite = true WHERE trip_id = $1 AND id = $2`, tripID, keep); err != nil {
+				return err
+			}
+		}
 		t.RemovePhoto(drop, keep, chosen)
 		return saveTrip(ctx, tx, t)
 	})

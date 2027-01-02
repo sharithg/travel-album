@@ -84,9 +84,12 @@ ask what to play, and so does the settings button in the slideshow:
 - **Complete album** is every photo of the days, as taken. Undated photos are
   not on the timeline, so not in the show.
 
-Highlights and Story start with each moment's cover where they take from it,
-spread the rest over its time, pass over photos that look alike and prefer
-larger ones (`internal/pick`). They leave nothing out of the album. Play the
+Highlights and Story take favourites first, then each moment's cover, and spread
+the rest over its time, preferring larger pictures and ones that look different.
+They pass over photos that look alike, and ones much blurrier than a neighbour,
+the cover too (`internal/pick`). Story takes up to 24 favourites of a moment;
+Highlights still covers every day, with at most 5 a day. Two favourites that look
+alike are both shown. They leave nothing out of the album. Play the
 selected moment, the selected day or the entire trip, which goes by way of the
 opener, at 3, 5 or 8 seconds a photo; it stops at the end of what was chosen.
 The browser remembers the mode and speed. Cinema mode leaves only the photo.
@@ -100,6 +103,20 @@ goes to the album, or out of cinema mode.
 
 The opener and the slideshow have buttons to **My trips** and back to the
 timeline.
+
+## Favourites and sharpness
+
+Mark a favourite with the heart on the slideshow photo (or the **F** key), or in
+the gallery with **Choose favourites**, where choosing a photo marks or unmarks
+it. Outside that, tapping a photo only opens it. **Day favourites** and **All
+favourites** in the gallery list them, 48 to a page. When a better copy replaces
+a photo, or you keep one of a pair, the mark stays on the one kept.
+
+Each photo's sharpness is measured as it comes in, from a grey copy 480px long
+(`internal/match/sharp.go`). Photos from before are measured from their small
+copies in the background after a start, about 8 a second; a stopped run carries
+on at the next start. The number only compares neighbouring photos of a moment.
+It has been tried on generated pictures, not yet on real ones.
 
 ## Moment titles and place names
 
@@ -409,6 +426,7 @@ rebuild.
 | `/trips/{trip}/playback`             | Play slideshow: mode, scope, speed |
 | `/trips/{trip}/play`                 | Redirects to the slideshow      |
 | `/trips/{trip}/add`                  | Add photos                      |
+| `/trips/{trip}/gallery`              | Photos by moment; favourites    |
 | `/trips/{trip}/duplicates`           | Look-alikes and skipped files   |
 | `/trips/{trip}/import/photos`        | One day's photos, in pages      |
 | `/trips/{trip}/drive`                | A trip's Drive folder and sync  |

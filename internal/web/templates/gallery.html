@@ -3,19 +3,29 @@
 {{template "album-head" .Head}}
 {{template "day-bar" .}}
 <div class="album-wrap album-body" style="--accent: {{.Accent}}">
-{{if .Days}}{{template "day-head" .}}{{end}}
+{{if .Days}}{{if ne .Filter "trip"}}{{template "day-head" .}}{{else}}<div class="day-title"><div><h2 id="day-heading" tabindex="-1">{{.Heading}}</h2><p>{{.Summary}}</p></div></div>{{end}}
+<div class="favbar">
+<nav class="filters" aria-label="Which photos">{{range .Filters}}<a href="{{.URL}}" data-swap data-key="{{.Label}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+<a class="mark-toggle" href="{{.MarkURL}}" data-swap data-key="mark">{{if .Marking}}Done{{else}}{{template "icon-heart"}}Choose favourites{{end}}</a>
+</div>
+{{if .Marking}}<p class="mark-help">Choose a photo to mark it as a favourite, or to take the mark off. Each is saved at once.</p>{{end}}{{end}}
+<p class="sr-only" role="status" id="fav-status"></p>
 {{range .Groups}}
-<section class="group{{if .Active}} active{{end}}" id="{{if .Loose}}loose{{else}}g-{{.ID}}{{end}}">
+<section class="group{{if .Active}} active{{end}}" id="{{if .Anchor}}{{.Anchor}}{{else if .Loose}}loose{{else}}g-{{.ID}}{{end}}">
 <div class="group-head">
 <div>
-<h3 tabindex="-1">{{if .Loose}}{{.Title}}{{else}}<a href="{{.ShowURL}}">{{.Title}}</a>{{end}}</h3>
+<h3 tabindex="-1">{{if not .ShowURL}}{{.Title}}{{else}}<a href="{{.ShowURL}}">{{.Title}}</a>{{end}}</h3>
 <p>{{with .Time}}{{.}} · {{end}}{{.CountLabel}}</p>
 </div>
 {{with .EditURL}}<a class="edit" href="{{.}}">Edit<span class="sr-only"> this moment</span></a>{{end}}
 </div>
 {{if or .Tiles .Uncounted}}
 <ul class="grid">
-{{range .Tiles}}<li><a class="thumb{{if .Selected}} selected{{end}}" href="{{.URL}}" aria-label="{{.Label}}"{{if .Selected}} aria-current="true"{{end}}><img src="{{.Image.Small}}" alt="" loading="lazy" decoding="async"{{with .Image.Position}} style="object-position: {{.}}"{{end}}></a></li>
+{{range .Tiles}}<li id="p-{{.ID}}">{{if .MarkAction}}<form class="fav" method="post" action="{{.MarkAction}}">
+<input type="hidden" name="favourite" value="{{if .Favourite}}0{{else}}1{{end}}">
+<input type="hidden" name="back" value="{{$.Back}}#p-{{.ID}}">
+<button class="thumb mark" aria-pressed="{{.Favourite}}" aria-label="Favourite: {{.Name}}"><img src="{{.Image.Small}}" alt="" loading="lazy" decoding="async"{{with .Image.Position}} style="object-position: {{.}}"{{end}}><span class="heart">{{template "icon-heart"}}</span></button>
+</form>{{else}}<a class="thumb{{if .Selected}} selected{{end}}" href="{{.URL}}" aria-label="Open {{.Name}}{{if .Favourite}}, favourite{{end}}"{{if .Selected}} aria-current="true"{{end}}><img src="{{.Image.Small}}" alt="" loading="lazy" decoding="async"{{with .Image.Position}} style="object-position: {{.}}"{{end}}>{{if .Favourite}}<span class="heart">{{template "icon-heart"}}</span>{{end}}</a>{{end}}</li>
 {{end}}
 {{if .MoreURL}}<li><a class="more" href="{{.MoreURL}}" data-swap>{{.MoreLabel}}</a></li>{{end}}
 {{if .Uncounted}}<li><span class="more uncounted">+{{.Uncounted}}<span class="sr-only"> photos with no picture</span></span></li>{{end}}
@@ -30,10 +40,17 @@
 </section>
 {{else}}
 <div class="album-empty">
-<h2>{{if .Days}}No photos on this day{{else}}No photos to show yet{{end}}</h2>
-<p>Add photos and they are sorted into their days.</p>
+{{if .Filter}}<h2>{{if eq .Filter "day"}}No favourites on this day{{else}}No favourites yet{{end}}</h2>
+<p>Mark photos with the heart in the slideshow, or with Choose favourites under All photos.</p>
+{{else}}<h2>{{if .Days}}No photos on this day{{else}}No photos to show yet{{end}}</h2>
+<p>Add photos and they are sorted into their days.</p>{{end}}
 </div>
 {{end}}
+{{if .Range}}<nav class="pager" aria-label="Favourites">
+{{with .PrevURL}}<a href="{{.}}" data-swap data-key="prev">Previous</a>{{end}}
+<span role="status">{{.Range}}</span>
+{{with .NextURL}}<a href="{{.}}" data-swap data-key="next">Next</a>{{end}}
+</nav>{{end}}
 {{template "album-adds" .}}
 </div>
 </main>

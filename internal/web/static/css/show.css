@@ -196,3 +196,11 @@
   .story-actions { gap: 4px; }
   .story-actions .round { width: 40px; height: 40px; }
 }
+
+/* The favourite mark, beside the count. */
+.count-row { display: flex; align-items: center; gap: 10px; }
+.fav-button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid rgb(255 255 255 / .45); border-radius: 50%; background: rgb(0 0 0 / .6); color: #fff; }
+.fav-button .icon { width: 22px; height: 22px; }
+.fav-button[aria-pressed="true"] { border-color: var(--t-accent); background: var(--t-accent); color: var(--t-ink); text-shadow: none; }
+.fav-button[aria-pressed="true"] .icon { fill: currentColor; }
+@media (min-width: 1300px) and (min-height: 700px) { .fav-button { width: 56px; height: 56px; } .fav-button .icon { width: 28px; height: 28px; } }

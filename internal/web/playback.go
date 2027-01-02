@@ -158,7 +158,8 @@ func choosePhotos(mode pick.Mode, groups []group, looks map[string]album.Look) {
 		for k, p := range g.Photos {
 			l := looks[p.ID]
 			m.Photos[k] = pick.Photo{ID: p.ID, TakenAt: p.TakenAt, Width: l.Width, Height: l.Height,
-				Hashed: l.Hashed, PHash: l.PHash, DHash: l.DHash, Like: l.Like}
+				Hashed: l.Hashed, PHash: l.PHash, DHash: l.DHash, Like: l.Like,
+				Favourite: p.Favourite, Sharpness: l.Sharpness}
 		}
 		moments[i] = m
 	}

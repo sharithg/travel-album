@@ -38,6 +38,8 @@ type Print struct {
 	PHash, DHash uint64
 	Thumb        []byte
 	LowDetail    bool
+
+	Sharpness float64 // see Sharpness; 0 = nothing to judge by. Not used in matching.
 }
 
 // Look fingerprints a picture already squashed to Side×Side and turned upright.

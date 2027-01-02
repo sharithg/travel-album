@@ -33,7 +33,14 @@
 </div>
 <div class="over-side">
 <button type="button" class="details-toggle" aria-expanded="false" aria-controls="details"{{if not (or .Current.Caption .Current.Verdict .Current.Tip)}} hidden{{end}}>Details</button>
+<div class="count-row">
 <p class="count"{{if not .Photo.URL}} hidden{{end}}>{{add .PhotoIndex 1}} / {{plural .Current.Count "photo"}}</p>
+<form class="fav" method="post" action="{{.FavouriteURL}}"{{if not .FavouriteURL}} hidden{{end}}>
+<input type="hidden" name="favourite" value="{{if .Photo.Favourite}}0{{else}}1{{end}}">
+<input type="hidden" name="back" value="{{.FavouriteBack}}">
+<button class="fav-button" aria-pressed="{{.Photo.Favourite}}" aria-label="Favourite" title="Favourite (F)">{{template "icon-heart"}}</button>
+</form>
+</div>
 {{if ne .Play.Mode "complete"}}<p class="mode-line"><span>{{.ModeName}}</span> <a class="all-photos" href="{{.AllURL}}"{{if not .AllURL}} hidden{{end}}>{{.AllLabel}}</a></p>{{end}}
 </div>
 </div>

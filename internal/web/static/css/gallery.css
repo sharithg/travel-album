@@ -24,3 +24,27 @@
   .group-head h3 { font-size: 23px; }
   .group-head p, .group-head .edit, .more { font-size: 17px; }
 }
+
+/* Favourites: the filter, the way into marking, and the hearts. */
+.favbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 18px; }
+.filters { display: flex; flex: 1 1 320px; flex-wrap: wrap; gap: 6px; max-width: 460px; }
+.filters a { flex: 1 0 auto; }
+.filters a, .mark-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 11px; border: 2px solid var(--line); border-radius: 22px; background: var(--white); color: var(--navy); font-size: 14px; font-weight: 700; text-decoration: none; }
+.filters a:hover, .mark-toggle:hover { color: var(--navy); border-color: var(--dash); }
+.filters a[aria-current] { border-color: var(--navy); background: var(--navy); color: var(--white); }
+.mark-toggle { margin-left: auto; border-color: var(--navy); }
+.mark-help { margin: -6px 0 16px; padding: 10px 14px; border-radius: 12px; background: var(--tip); font-size: 15px; font-weight: 600; line-height: 1.4; }
+.grid li { scroll-margin-top: 140px; }
+.grid .thumb { position: relative; }
+.grid form { display: block; }
+button.thumb { display: block; padding: 0; background: none; }
+.heart { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--navy); color: var(--gold); pointer-events: none; }
+.heart .icon { width: 16px; height: 16px; fill: currentColor; }
+.mark .heart { width: 36px; height: 36px; border: 2px solid var(--white); color: var(--white); }
+.mark .heart .icon { width: 20px; height: 20px; fill: none; }
+.mark[aria-pressed="true"] { border-color: var(--gold); }
+.mark[aria-pressed="true"] .heart { background: var(--gold); border-color: var(--navy); color: var(--navy); }
+.mark[aria-pressed="true"] .heart .icon { fill: currentColor; }
+.mark.failed { border-color: #B3261E; }
+.mark:focus-visible, .grid a.thumb:focus-visible { outline: 4px solid var(--blue); outline-offset: 2px; }
+@media (min-width: 1600px) { .filters a, .mark-toggle { min-height: 56px; font-size: 18px; } .mark-help { font-size: 18px; } }

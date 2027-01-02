@@ -58,10 +58,13 @@
     const url = new URL(link.href);
     const day = link.classList.contains('day');
     const group = link.closest('.group')?.id;
+    const bar = link.closest('.favbar') && link.dataset.key;
     if (!await swap(url)) return;
     history.pushState(null, '', url);
     shown = url.pathname + url.search;
-    if (day) {
+    if (bar) {
+      document.querySelector(`.favbar [data-key="${bar}"]`)?.focus();
+    } else if (day) {
       document.querySelector('.day[aria-current]')?.focus({ preventScroll: true });
       // Stay put unless the new day starts above the screen.
       const heading = document.getElementById('day-heading');
@@ -75,6 +78,34 @@
       section?.scrollIntoView({ block: link.closest('.pager') && !link.classList.contains('less') ? 'start' : 'nearest' });
       section?.querySelector('h3')?.focus({ preventScroll: true });
     }
+  });
+
+  // Marking a favourite saves at once and leaves the page where it is. Without
+  // this script the same button sends the form.
+  const marking = new WeakSet();
+  document.addEventListener('submit', async (e) => {
+    const form = e.target.closest('.album-body form.fav');
+    if (!form) return;
+    e.preventDefault();
+    if (marking.has(form)) return;
+    marking.add(form);
+    const button = form.querySelector('button');
+    const status = document.getElementById('fav-status');
+    try {
+      const response = await fetch(form.getAttribute('action'), {
+        method: 'POST', body: new URLSearchParams(new FormData(form)), headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) throw new Error(response.status);
+      const { favourite } = await response.json();
+      button.setAttribute('aria-pressed', String(favourite));
+      form.elements.favourite.value = favourite ? '0' : '1';
+      status.textContent = favourite ? 'Added to favourites' : 'Removed from favourites';
+    } catch {
+      status.textContent = 'Not saved. Try again.';
+      button.classList.add('failed');
+      setTimeout(() => button.classList.remove('failed'), 3000);
+    }
+    marking.delete(form);
   });
 
   // A page may ask to show another position.

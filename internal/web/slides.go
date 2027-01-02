@@ -22,7 +22,8 @@ const stripPage = 60
 
 // SlidePhoto is one photo of a moment, as the slideshow fetches it.
 type SlidePhoto struct {
-	ID string
+	ID        string
+	Favourite bool
 	album.Image
 }
 
@@ -41,7 +42,7 @@ func slidePhotos(t album.Trip, g group, list []int) []SlidePhoto {
 		} else if img.Alt == "" {
 			img.Alt = fmt.Sprintf("%s, photo %d", g.Moment.Title, k+1)
 		}
-		out[i] = SlidePhoto{p.ID, img}
+		out[i] = SlidePhoto{ID: p.ID, Favourite: p.Favourite, Image: img}
 	}
 	return out
 }
@@ -165,8 +166,12 @@ type SlideshowView struct {
 	Current    Slide      // Slides[Start]; zero if none
 	Photo      SlidePhoto // the photo of Current shown; zero if it has none
 	PhotoIndex int        // its place in the moment, from 0
-	Moments    []MomentLink
-	Strip      []StripPhoto
+
+	// Where Photo's mark is posted, and the page to come back to.
+	FavouriteURL, FavouriteBack string
+
+	Moments []MomentLink
+	Strip   []StripPhoto
 	// Links either side, for use without script; "" at the ends.
 	PrevURL, NextURL             string
 	PrevMomentURL, NextMomentURL string
@@ -237,6 +242,10 @@ func open(v *SlideshowView, t album.Trip, groups []group, asked string) {
 		v.Photo = photos[v.PhotoIndex]
 	}
 	where := album.Where{Day: v.Days[v.Current.Day].Date, Moment: v.Current.ID, Photo: v.Photo.ID}
+	if v.Photo.ID != "" {
+		v.FavouriteURL = favouriteURL(t.ID, v.Photo.ID)
+		v.FavouriteBack = v.Trip.ShowURL + slideQuery(*v, v.Start, v.Photo.ID)
+	}
 	v.CloseURL = at(v.Trip.TimelineURL, where)
 	v.SettingsURL = at(v.Trip.TimelineURL+"/playback", where, "mode", string(v.Play.Mode), "scope", v.Play.Scope, "speed", speedParam(v.Play.Speed))
 	if v.Current.Picked < v.Current.All {

@@ -169,6 +169,7 @@ func fingerprint(ctx context.Context, in Image, taken *time.Time) (print match.P
 	format := strings.TrimPrefix(http.DetectContentType(in.Data), "image/")
 	err = decode(ctx, in.Data, func(p picture) {
 		print, format = match.Of(p.Image), p.Format
+		print.Sharpness = match.Sharpness(p.Image)
 		small, _ = shrunk(p.Image, SmallSize)
 	})
 	if err != nil {

@@ -104,6 +104,7 @@ func New(store *album.Store, blobs blob.Store, sync ...*drive.Service) (http.Han
 	mux.HandleFunc("GET /trips/{trip}/import/photos", s.withTrip(s.photosPage))
 	mux.HandleFunc("GET /trips/{trip}/add", s.withTrip(s.addForm))
 	mux.HandleFunc("POST /trips/{trip}/photos", s.withTrip(s.addPhotos))
+	mux.HandleFunc("POST /trips/{trip}/photos/{photo}/favourite", s.setFavourite)
 	mux.HandleFunc("GET /trips/{trip}/duplicates", s.withTrip(s.duplicates))
 	mux.HandleFunc("POST /trips/{trip}/duplicates/keep-both", s.withTrip(s.keepBoth))
 	mux.HandleFunc("GET /trips/{trip}/duplicates/remove", s.withTrip(s.confirmRemove))

@@ -312,12 +312,12 @@ func savePrint(ctx context.Context, tx pgx.Tx, tripID, photoID, source string, p
 		source = SourceDevice
 	}
 	_, err := tx.Exec(ctx, `INSERT INTO photo_prints (trip_id, photo_id, sha256, md5, phash, dhash, thumb, low_detail,
-			width, height, bytes, src_width, src_height, src_bytes, source, src_format)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+			width, height, bytes, src_width, src_height, src_bytes, source, src_format, sharpness)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 		ON CONFLICT (trip_id, photo_id) DO UPDATE SET sha256 = $3, md5 = $4, phash = $5, dhash = $6, thumb = $7,
-			low_detail = $8, width = $9, height = $10, bytes = $11, src_width = $12, src_height = $13, src_bytes = $14, source = $15, src_format = $16`,
+			low_detail = $8, width = $9, height = $10, bytes = $11, src_width = $12, src_height = $13, src_bytes = $14, source = $15, src_format = $16, sharpness = $17`,
 		tripID, photoID, p.SHA256, p.MD5, int64(p.PHash), int64(p.DHash), p.Thumb, p.LowDetail,
-		p.Width, p.Height, p.Bytes, p.SrcWidth, p.SrcHeight, p.SrcBytes, source, p.SrcFormat)
+		p.Width, p.Height, p.Bytes, p.SrcWidth, p.SrcHeight, p.SrcBytes, source, p.SrcFormat, p.Sharpness)
 	return err
 }
 

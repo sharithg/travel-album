@@ -19,6 +19,8 @@
   const playButton = $('.play');
   const speedButton = $('.speed');
   const detailsButton = $('.details-toggle');
+  const favForm = $('form.fav');
+  const favButton = $('.fav-button');
   const details = $('.details');
   const links = Object.fromEntries(all('[data-go]').map((a) => [a.dataset.go, a]));
 
@@ -248,6 +250,57 @@
     a.href = query(at, deck.peek(at.i, at.j));
   }
 
+  // ---- favourites ----
+
+  function markHeart(p) {
+    favForm.hidden = !p;
+    if (!p) return;
+    favForm.action = `${album}/photos/${encodeURIComponent(p.ID)}/favourite`;
+    favForm.elements.favourite.value = p.Favourite ? '0' : '1';
+    favForm.elements.back.value = `${album}/show${query({ i, j }, p)}`;
+    favButton.setAttribute('aria-pressed', String(Boolean(p.Favourite)));
+  }
+
+  let saving = Promise.resolve(); // one after another, so the last press wins
+  let said = 0;
+
+  function say(text) {
+    $('#announce').textContent = text;
+    // With the controls faded or gone, it is also shown.
+    if (cinema() || story.classList.contains('is-idle')) {
+      const note = $('.ended');
+      note.textContent = text;
+      note.hidden = false;
+      clearTimeout(said);
+      said = setTimeout(() => { note.hidden = true; }, 1800);
+    }
+  }
+
+  // Marks or unmarks the photo on screen. It shows at once and is taken back if
+  // it could not be saved.
+  function favourite() {
+    const p = deck.peek(i, j);
+    if (!p || !slides[i].count) return;
+    const want = !p.Favourite;
+    const action = `${album}/photos/${encodeURIComponent(p.ID)}/favourite`;
+    const show = (on) => {
+      p.Favourite = on;
+      const now = deck.peek(i, j);
+      if (now === p) markHeart(p);
+    };
+    show(want);
+    say(want ? 'Added to favourites' : 'Removed from favourites');
+    saving = saving.then(() => fetch(action, {
+      method: 'POST', keepalive: true, headers: { Accept: 'application/json' },
+      body: new URLSearchParams({ favourite: want ? '1' : '0' }),
+    })).then((r) => {
+      if (!r.ok) throw new Error(r.status);
+    }).catch(() => {
+      show(!want);
+      say('Favourite not saved. Try again.');
+    });
+  }
+
   function showPhoto() {
     const here = ++turn;
     const s = slides[i];
@@ -260,6 +313,7 @@
     if (!s.count) {
       img.removeAttribute('src');
       img.alt = '';
+      markHeart(null);
     }
     const address = (p) => {
       const q = query(at, p);
@@ -292,6 +346,7 @@
         return;
       }
       if (p) {
+        markHeart(p);
         if (img.getAttribute('src') !== p.URL) {
           img.src = p.URL;
           img.alt = p.Alt;
@@ -461,6 +516,7 @@
     else if (el.dataset.go === 'prev-moment') jumpBy(-1);
     else if (el.dataset.go === 'next-moment') jumpBy(1);
     else if (el === playButton) toggle();
+    else if (el === favButton) favourite();
     else if (el === speedButton) {
       seconds = speeds[(speeds.indexOf(seconds) + 1) % speeds.length];
       speedNamed = true;
@@ -558,7 +614,9 @@
     const focus = document.activeElement;
     const onPhoto = !focus || focus === document.body || focus === frame;
 
-    if (e.key === 'Escape') {
+    if (e.key === 'f' || e.key === 'F') {
+      if (!e.repeat) favourite();
+    } else if (e.key === 'Escape') {
       if (e.repeat) return;
       if (cinema()) setCinema(false);
       else location.href = $('.story-close').href;

@@ -5,22 +5,35 @@
 // How a choice is made:
 //
 //   - How many. Story takes from every moment: all of up to 3 photos, then the
-//     square root of the moment's size plus one, up to 12. Highlights gives each
-//     day one photo for every 8 it has, up to 5, shared between its moments by
-//     size, so a moment may have none.
-//   - Which. The moment's cover first. The moment's time is then cut into as
-//     many equal stretches as there are photos to take, and from each stretch
-//     without one comes the largest picture nearest its middle. Stretches with
-//     nothing in them are made up with the pictures furthest in time from those
-//     taken.
-//   - Never two alike: not a pair the duplicate check knows, not two frames
-//     taken within two seconds, not two whose prints are close. So a moment of
-//     one burst gives one photo, however many it was due.
+//     square root of the moment's size plus one, up to 12; a moment with more
+//     favourites than that takes them all, up to 24. Highlights gives each day
+//     one photo for every 8 it has, up to 5, or one for each favourite if that is
+//     more, still up to 5. So every day is covered and the total stays short:
+//     with very many favourites, 5 a day.
+//   - Favourites first, in both. Highlights shares a day's photos between the
+//     moments with favourites before any other. A moment with more favourites
+//     than it may show gives those spread over its time. Two favourites that
+//     look alike are both taken: the person chose them.
+//   - Then the moment's cover, if there is room for it.
+//   - Then the rest. The moment's time is cut into as many equal stretches as
+//     there are photos to take, and from the stretches without one comes a
+//     picture: the largest, then one that looks unlike those taken, then the one
+//     nearest the middle. Stretches with nothing to give are made up with the
+//     pictures furthest in time from those taken.
+//   - Blur. A picture much less sharp than another taken within a stretch's
+//     length of it is passed over, the cover too. Sharpness is only ever compared
+//     like this, between neighbours in one moment, so that a night of soft
+//     pictures is not shut out. A blurred picture is still taken rather than show
+//     less than is due.
+//   - Never two alike, favourites apart: not a pair the duplicate check knows,
+//     not two frames taken within two seconds, not two whose prints are close. So
+//     a moment of one burst gives one photo, however many it was due.
 //
 // Nothing here removes a photo: Complete shows them all.
 package pick
 
 import (
+	"cmp"
 	"math"
 	"math/bits"
 	"slices"
@@ -50,6 +63,8 @@ type Photo struct {
 	Hashed       bool
 	PHash, DHash uint64
 	Like         []string // photos the duplicate check pairs with this one
+	Favourite    bool     // the person marked it
+	Sharpness    float64  // match.Sharpness; 0 = not known, and never held against it
 }
 
 // Moment is the photos of one moment, or of a day's photos in none.
@@ -65,6 +80,10 @@ const (
 	storyMost      = 12 // photos of one moment in Story
 	highlightEvery = 8  // photos of a day for each highlight
 	highlightMost  = 5  // highlights of one day
+	favouriteMost  = 24 // favourites of one moment in Story
+
+	blurred = 0.4 // under this much of the sharpest nearby is clearly blurred
+	unalike = 28  // bits of both hashes apart at which two pictures look different
 
 	burst = 2 * time.Second // frames this close are the same shot
 	soon  = time.Minute     // within this, looser prints count as alike
@@ -88,7 +107,7 @@ func Select(mode Mode, moments []Moment) [][]int {
 		}
 	case Story:
 		for i, m := range moments {
-			out[i] = choose(m, storyCount(len(m.Photos)))
+			out[i] = choose(m, max(storyCount(len(m.Photos)), min(favourites(m), favouriteMost)))
 		}
 	default:
 		for i, m := range moments {
@@ -98,6 +117,15 @@ func Select(mode Mode, moments []Moment) [][]int {
 		}
 	}
 	return out
+}
+
+func favourites(m Moment) (n int) {
+	for _, p := range m.Photos {
+		if p.Favourite {
+			n++
+		}
+	}
+	return n
 }
 
 func storyCount(n int) int {
@@ -111,13 +139,16 @@ func storyCount(n int) int {
 // the largest while they last, then by size.
 func highlightShares(moments []Moment, day []int) []int {
 	size := func(i int) int { return len(moments[day[i]].Photos) }
-	total := 0
+	total, marked := 0, 0
+	favs := make([]int, len(day))
 	order := make([]int, len(day))
 	for i := range day {
 		order[i] = i
 		total += size(i)
+		favs[i] = favourites(moments[day[i]])
+		marked += favs[i]
 	}
-	budget := min(total, highlightMost, (total+highlightEvery-1)/highlightEvery)
+	budget := max(min(total, highlightMost, (total+highlightEvery-1)/highlightEvery), min(marked, highlightMost))
 	loose := func(i int) int {
 		if moments[day[i]].Loose {
 			return 1
@@ -131,8 +162,26 @@ func highlightShares(moments []Moment, day []int) []int {
 		return size(b) - size(a)
 	})
 	share := make([]int, len(day))
+	// A favourite each to the moments that have most, then the others they have.
+	first := slices.Clone(order)
+	slices.SortStableFunc(first, func(a, b int) int {
+		if d := loose(a) - loose(b); d != 0 {
+			return d
+		}
+		return favs[b] - favs[a]
+	})
+	for given := true; given && budget > 0; {
+		given = false
+		for _, i := range first {
+			if budget > 0 && share[i] < favs[i] {
+				share[i]++
+				budget--
+				given = true
+			}
+		}
+	}
 	for _, i := range order {
-		if budget > 0 && size(i) > 0 {
+		if budget > 0 && share[i] == 0 && size(i) > 0 {
 			share[i] = 1
 			budget--
 		}
@@ -159,14 +208,6 @@ func choose(m Moment, n int) []int {
 		return nil
 	}
 	at := positions(m.Photos)
-	var taken []int
-	fits := func(k int) bool {
-		return !slices.ContainsFunc(taken, func(t int) bool { return t == k || alike(m.Photos[t], m.Photos[k]) })
-	}
-	if m.Cover >= 0 && m.Cover < len(m.Photos) {
-		taken = append(taken, m.Cover)
-	}
-
 	first, last := at[0], at[len(at)-1]
 	stretch := (last - first) / float64(n)
 	of := func(k int) int {
@@ -175,43 +216,115 @@ func choose(m Moment, n int) []int {
 		}
 		return min(n-1, int((at[k]-first)/stretch))
 	}
-	for s := 0; s < n && len(taken) < n; s++ {
-		if slices.ContainsFunc(taken, func(k int) bool { return of(k) == s }) {
-			continue
+	// at is in order, so the neighbours of k are the run either side of it.
+	soft := make([]bool, len(m.Photos))
+	for k, p := range m.Photos {
+		near := func(j int) bool { return j >= 0 && j < len(at) && math.Abs(at[j]-at[k]) <= stretch }
+		for _, by := range []int{-1, 1} {
+			for j := k + by; p.Sharpness > 0 && !soft[k] && near(j); j += by {
+				soft[k] = p.Sharpness < blurred*m.Photos[j].Sharpness
+			}
 		}
-		middle := first + (float64(s)+.5)*stretch
-		best := -1
+	}
+
+	var taken []int
+	has := func(k int) bool { return slices.Contains(taken, k) }
+	fits := func(k int) bool {
+		return !has(k) && !slices.ContainsFunc(taken, func(t int) bool { return alike(m.Photos[t], m.Photos[k]) })
+	}
+	sharp := func(k int) bool { return !soft[k] && fits(k) }
+	marked := func(k int) bool { return m.Photos[k].Favourite && !has(k) }
+	// different is 1 for a picture that looks unlike all those taken.
+	different := func(k int) int {
+		p := m.Photos[k]
+		for _, t := range taken {
+			q := m.Photos[t]
+			if p.Hashed && q.Hashed && bits.OnesCount64(p.PHash^q.PHash)+bits.OnesCount64(p.DHash^q.DHash) < unalike {
+				return 0
+			}
+		}
+		return 1
+	}
+
+	// spread gives the stretches with nothing taken a photo each, evenly if
+	// there are more of them than places left.
+	spread := func(may func(int) bool) {
+		// The stretches that can give one and have none.
+		offers := make([]bool, n)
 		for k := range m.Photos {
-			if of(k) != s || !fits(k) {
-				continue
-			}
-			if best < 0 || size(m.Photos[k]) > size(m.Photos[best]) ||
-				size(m.Photos[k]) == size(m.Photos[best]) && math.Abs(at[k]-middle) < math.Abs(at[best]-middle) {
-				best = k
+			offers[of(k)] = offers[of(k)] || may(k)
+		}
+		for _, k := range taken {
+			offers[of(k)] = false
+		}
+		var empty []int
+		for s, o := range offers {
+			if o {
+				empty = append(empty, s)
 			}
 		}
-		if best >= 0 {
+		if left := n - len(taken); left < len(empty) {
+			some := make([]int, max(0, left))
+			for i := range some {
+				some[i] = empty[(2*i+1)*len(empty)/(2*len(some))]
+			}
+			empty = some
+		}
+		for _, s := range empty {
+			middle := first + (float64(s)+.5)*stretch
+			best, bestSize, bestDifferent, bestFar := -1, 0, 0, 0.0
+			for k := range m.Photos {
+				if of(k) != s || !may(k) {
+					continue
+				}
+				z, d, far := size(m.Photos[k]), different(k), math.Abs(at[k]-middle)
+				if best < 0 || cmp.Or(cmp.Compare(z, bestSize), cmp.Compare(d, bestDifferent), cmp.Compare(bestFar, far)) > 0 {
+					best, bestSize, bestDifferent, bestFar = k, z, d, far
+				}
+			}
+			if best >= 0 {
+				taken = append(taken, best)
+			}
+		}
+	}
+	// fill makes up the number with the pictures furthest from those taken.
+	fill := func(may func(int) bool) {
+		for len(taken) < n {
+			best, far := -1, 0.0
+			for k := range m.Photos {
+				if !may(k) {
+					continue
+				}
+				near := math.Inf(1)
+				for _, t := range taken {
+					near = min(near, math.Abs(at[k]-at[t]))
+				}
+				if best < 0 || near > far || near == far && size(m.Photos[k]) > size(m.Photos[best]) {
+					best, far = k, near
+				}
+			}
+			if best < 0 {
+				return
+			}
 			taken = append(taken, best)
 		}
 	}
-	for len(taken) < n {
-		best, far := -1, 0.0
-		for k := range m.Photos {
-			if !fits(k) {
-				continue
-			}
-			near := math.Inf(1)
-			for _, t := range taken {
-				near = min(near, math.Abs(at[k]-at[t]))
-			}
-			if best < 0 || near > far || near == far && size(m.Photos[k]) > size(m.Photos[best]) {
-				best, far = k, near
+
+	if favourites(m) > n {
+		spread(marked)
+		fill(marked)
+	} else {
+		for k, p := range m.Photos {
+			if p.Favourite {
+				taken = append(taken, k)
 			}
 		}
-		if best < 0 {
-			break
+		if c := m.Cover; c >= 0 && c < len(m.Photos) && len(taken) < n && sharp(c) {
+			taken = append(taken, c)
 		}
-		taken = append(taken, best)
+		spread(sharp)
+		fill(sharp)
+		fill(fits)
 	}
 	slices.Sort(taken)
 	return taken

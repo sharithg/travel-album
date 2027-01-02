@@ -126,3 +126,120 @@ func TestLargerAndUndated(t *testing.T) {
 		t.Error("undated:", got)
 	}
 }
+
+// sharpened is a moment of frames two minutes apart, of sharpness sharp(i).
+func sharpened(n int, sharp func(int) float64) Moment {
+	m := moment("a", n, 2*time.Minute)
+	for i := range m.Photos {
+		m.Photos[i].Sharpness = sharp(i)
+	}
+	return m
+}
+
+func favour(m Moment, ks ...int) Moment {
+	m.Photos = slices.Clone(m.Photos)
+	for _, k := range ks {
+		m.Photos[k].Favourite = true
+	}
+	return m
+}
+
+func TestBlur(t *testing.T) {
+	// Every other frame is blurred: none of those is taken.
+	m := sharpened(40, func(i int) float64 {
+		if i%2 == 0 {
+			return .008
+		}
+		return .07
+	})
+	m.Cover = 0 // the default cover is a blurred frame
+	got := Select(Story, []Moment{m})[0]
+	if len(got) != 8 || slices.ContainsFunc(got, func(k int) bool { return k%2 == 0 }) {
+		t.Error("blurred taken:", got)
+	}
+	// Blurred with nothing else in its own stretch, but a sharp one just before.
+	lone := moment("a", 13, time.Second)
+	for i, sec := range []int{0, 120, 240, 241, 242, 360, 480, 600, 601, 602, 720, 840, 960} {
+		at := start.Add(time.Duration(sec) * time.Second)
+		lone.Photos[i].TakenAt, lone.Photos[i].Sharpness = &at, .6
+	}
+	lone.Photos[6].Sharpness = .1
+	if got := Select(Story, []Moment{lone})[0]; len(got) != 5 || slices.Contains(got, 6) {
+		t.Error("lone blurred frame:", got)
+	}
+	// A moment that is soft all through is not shut out, nor is an evening of it
+	// beside a crisp afternoon.
+	soft := sharpened(40, func(int) float64 { return .008 })
+	if got := Select(Story, []Moment{soft})[0]; len(got) != 8 {
+		t.Error("soft moment:", got)
+	}
+	half := sharpened(40, func(i int) float64 {
+		if i < 20 {
+			return .07
+		}
+		return .02
+	})
+	if got := Select(Story, []Moment{half})[0]; got[len(got)-1] < 30 {
+		t.Error("night shut out:", got)
+	}
+	// Unknown is not blurred, and blurred is better than nothing.
+	one := sharpened(1, func(int) float64 { return .001 })
+	if got := Select(Story, []Moment{one})[0]; len(got) != 1 {
+		t.Error(got)
+	}
+}
+
+func TestFavourites(t *testing.T) {
+	// All of them in Story, alike or blurred, whatever the count would be.
+	m := sharpened(100, func(int) float64 { return .07 })
+	m.Photos[51].Sharpness = .001
+	m.Photos[50].Like = []string{m.Photos[51].ID}
+	m = favour(m, 50, 51, 52, 53)
+	got := Select(Story, []Moment{m})[0]
+	for _, k := range []int{50, 51, 52, 53} {
+		if !slices.Contains(got, k) {
+			t.Error("favourite left out:", k, got)
+		}
+	}
+	if len(got) != 11 || got[0] > 15 || got[len(got)-1] < 85 {
+		t.Error("the rest not spread:", got)
+	}
+	// Many: up to the cap, spread over the moment, nothing else.
+	var all []int
+	for k := 0; k < 100; k += 2 {
+		all = append(all, k)
+	}
+	got = Select(Story, []Moment{favour(m, all...)})[0]
+	if len(got) != 24 || got[0] > 10 || got[len(got)-1] < 90 {
+		t.Error("capped:", got)
+	}
+	// Highlights: favourites lead, every day is covered, 5 a day at most.
+	var trip []Moment
+	for d := range 8 {
+		day := fmt.Sprint(d)
+		a, b := moment(day, 20, time.Minute), moment(day, 4, time.Minute)
+		a.Cover, b.Cover = 0, 0
+		trip = append(trip, a, b)
+	}
+	trip[1] = favour(trip[1], 2) // day 0: one favourite, in the small moment
+	var many []int
+	for k := range 20 {
+		many = append(many, k)
+	}
+	trip[2] = favour(trip[2], many...) // day 1: very many
+	picks := Select(Highlights, trip)
+	if !slices.Contains(picks[1], 2) {
+		t.Error("favourite does not lead:", picks[:2])
+	}
+	if n := len(picks[2]) + len(picks[3]); n != 5 {
+		t.Error("very many:", n)
+	}
+	for d := range 8 {
+		if total(picks[d*2:d*2+2]) == 0 {
+			t.Error("day left out:", d)
+		}
+	}
+	if got := total(Select(Complete, trip)); got != 8*24 {
+		t.Error("complete:", got)
+	}
+}
